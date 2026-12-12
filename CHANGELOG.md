@@ -13,7 +13,6 @@ All notable changes to **AGY Monitor** are documented in this file.
 - **2.40.0 宿主界面适配与设置页轻量诊断**：
   - 顶栏宽度计算优先读取右侧容器实际 `paddingRight`（不再依赖已移除的 `div.h-screen.w-screen`），固定定位备用锚点兼容移除 `top-0` 的 `div.absolute.right-0` 祖先并校验视口交集；输入框挂载新增 `[data-testid="permissions-selector-trigger"]` Tier-1 精确匹配，与新版原生上下文指示器和谐共存。
   - 保持全局横幅静默，在「偏好设置 → 显示方式」下方新增 12 秒防抖诊断提示（区分等待可挂载窗口与检测到窗口但挂载未成功），并在跨标签页切换时持续跟踪恢复状态。
-- 将 `agy-monitor.zip` 解压至 `~/.gemini/config/plugins/` 以得到 `agy-monitor/` 目录，或在应用内点击「更新」一键升级，然后重启宿主。构建、自动化测试（329 项）和发布包打包均已通过。
 
 ### What's Changed
 
@@ -24,7 +23,6 @@ All notable changes to **AGY Monitor** are documented in this file.
 - **2.40.0 Host DOM Hardening & Settings Mount Diagnostics**:
   - Updated titlebar width measurement to prioritize computed `rightGroup` `paddingRight` (no longer relying on the removed `div.h-screen.w-screen`), extended `findNativeTopRightAnchor()` for `div.absolute.right-0` wrappers without `top-0` with viewport-intersection checks, and added an exact Tier-1 `[data-testid="permissions-selector-trigger"]` composer anchor coexisting cleanly with the new native context indicator.
   - Kept the global banner quiet for `no_targets` and added a 12-second debounced diagnostic hint under Preferences → Display Mode distinguishing waiting-for-window vs. mount-failed states, tracking bridge recovery across tab switches.
-- Extract `agy-monitor.zip` into `~/.gemini/config/plugins/` to create the `agy-monitor/` directory, or click **Update** in the app, then restart the host. The build, automated tests (329 passing), and release packaging passed.
 
 [Full Changelog](https://github.com/infinitex233/AGY-Monitor/compare/v1.3.3...v1.3.4)
 
