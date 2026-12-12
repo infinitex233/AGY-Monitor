@@ -6712,25 +6712,53 @@ test('Antigravity 2.40.0 HTTP desktop verification, dynamic HTTP origin lifecycl
 
     const { port, token } = ctrl1.getBridgeInfo();
 
+    const requestBridge = (targetPort, reqPath, { method = 'GET', headers = {}, body = null } = {}) =>
+      new Promise((resolve, reject) => {
+        const req = http.request(
+          {
+            hostname: '127.0.0.1',
+            port: targetPort,
+            path: reqPath,
+            method,
+            headers: { Connection: 'close', ...headers },
+            agent: false,
+          },
+          (res) => {
+            const chunks = [];
+            res.on('data', (c) => chunks.push(c));
+            res.on('end', () =>
+              resolve({
+                status: res.statusCode,
+                headers: res.headers,
+                body: Buffer.concat(chunks).toString('utf8'),
+              })
+            );
+          }
+        );
+        req.on('error', reject);
+        if (body !== null && body !== undefined) req.write(body);
+        req.end();
+      });
+
     // Exact verified HTTP origin succeeds on OPTIONS & GET; other HTTP origins rejected
-    const optRes = await fetch(`http://127.0.0.1:${port}/api/telemetry`, {
+    const optRes = await requestBridge(port, '/api/telemetry', {
       method: 'OPTIONS',
       headers: { Origin: 'http://127.0.0.1:56117' },
     });
     assert.equal(optRes.status, 204);
-    assert.equal(optRes.headers.get('access-control-allow-origin'), 'http://127.0.0.1:56117');
+    assert.equal(optRes.headers['access-control-allow-origin'], 'http://127.0.0.1:56117');
 
-    const okRes = await fetch(`http://127.0.0.1:${port}/api/telemetry`, {
+    const okRes = await requestBridge(port, '/api/telemetry', {
       headers: { Origin: 'http://127.0.0.1:56117', 'X-Usage-Monitor-Token': token },
     });
     assert.equal(okRes.status, 200);
 
-    const devOriginRes = await fetch(`http://127.0.0.1:${port}/api/telemetry`, {
+    const devOriginRes = await requestBridge(port, '/api/telemetry', {
       headers: { Origin: 'http://127.0.0.1:3000', 'X-Usage-Monitor-Token': token },
     });
     assert.equal(devOriginRes.status, 403);
 
-    const otherPortRes = await fetch(`http://127.0.0.1:${port}/api/telemetry`, {
+    const otherPortRes = await requestBridge(port, '/api/telemetry', {
       headers: { Origin: 'http://127.0.0.1:59999', 'X-Usage-Monitor-Token': token },
     });
     assert.equal(otherPortRes.status, 403);
@@ -6738,8 +6766,8 @@ test('Antigravity 2.40.0 HTTP desktop verification, dynamic HTTP origin lifecycl
     // When desktop window closes, dynamic HTTP origin is pruned immediately
     exposeTargets = 'empty';
     await ctrl1.syncAllWindows();
-    const prunedRes = await fetch(`http://127.0.0.1:${port}/api/telemetry`, {
-      headers: { Origin: 'http://127.0.0.1:56117', 'X-Usage-Monitor-Token': token, Connection: 'close' },
+    const prunedRes = await requestBridge(port, '/api/telemetry', {
+      headers: { Origin: 'http://127.0.0.1:56117', 'X-Usage-Monitor-Token': token },
     });
     assert.equal(prunedRes.status, 403, 'Closed window HTTP origin is revoked');
 
@@ -6753,7 +6781,7 @@ test('Antigravity 2.40.0 HTTP desktop verification, dynamic HTTP origin lifecycl
     const info2 = await ctrl2.ensureBridgeServer();
     assert.equal(info2.port, port);
     assert.equal(info2.token, token);
-    const hotRestartPost = await fetch(`http://127.0.0.1:${info2.port}/api/cache/rebuild`, {
+    const hotRestartPost = await requestBridge(info2.port, '/api/cache/rebuild', {
       method: 'POST',
       headers: {
         Origin: 'http://127.0.0.1:56117',
@@ -6763,7 +6791,7 @@ test('Antigravity 2.40.0 HTTP desktop verification, dynamic HTTP origin lifecycl
       body: '{}',
     });
     assert.equal(hotRestartPost.status, 200, 'Hot-reloaded bridge recovers verified HTTP origin via single-flight discovery');
-    const hotRestartBad = await fetch(`http://127.0.0.1:${info2.port}/api/cache/rebuild`, {
+    const hotRestartBad = await requestBridge(info2.port, '/api/cache/rebuild', {
       method: 'POST',
       headers: {
         Origin: 'http://127.0.0.1:3000',
