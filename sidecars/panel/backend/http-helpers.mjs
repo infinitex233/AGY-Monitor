@@ -48,6 +48,55 @@ export function isLoopbackBindHost(host) {
   );
 }
 
+function isPrivateOrLoopbackHost(host) {
+  if (isLoopbackBindHost(host)) return true;
+  const clean = String(host || '').trim().toLowerCase();
+  const address = clean.startsWith('[') && clean.endsWith(']') ? clean.slice(1, -1) : clean;
+  return (
+    /^10\.(?:25[0-5]|2[0-4]\d|1?\d?\d)\.(?:25[0-5]|2[0-4]\d|1?\d?\d)\.(?:25[0-5]|2[0-4]\d|1?\d?\d)$/.test(
+      address
+    ) ||
+    /^172\.(?:1[6-9]|2\d|3[0-1])\.(?:25[0-5]|2[0-4]\d|1?\d?\d)\.(?:25[0-5]|2[0-4]\d|1?\d?\d)$/.test(
+      address
+    ) ||
+    /^192\.168\.(?:25[0-5]|2[0-4]\d|1?\d?\d)\.(?:25[0-5]|2[0-4]\d|1?\d?\d)$/.test(address)
+  );
+}
+
+/**
+ * 校验内置 SidecarApp 请求是否来自受信宿主（兼容 Remote-SSH 跨端口隧道转发及跨协议回环来源），
+ * 同时严格拦截外部域名的跨域请求与 DNS Rebinding。
+ *
+ * @param {object} req
+ * @returns {boolean}
+ */
+export function isTrustedSidecarRequest(req) {
+  if (!req?.headers) return true;
+  const host = String(req.headers.host || '').trim().toLowerCase();
+  const hostMatch = host.match(/^(\[[^\]]+\]|[^:]+)(?::(\d+))?$/);
+  if (host && (!hostMatch || !isPrivateOrLoopbackHost(hostMatch[1]))) {
+    return false;
+  }
+  const origin = String(req.headers.origin || '').trim().toLowerCase();
+  const secFetchSite = String(req.headers['sec-fetch-site'] || '').trim().toLowerCase();
+  if (origin) {
+    if (
+      /^vscode-webview:\/\/[a-z0-9._-]+$/.test(origin) ||
+      /^vscode-file:\/\/vscode-app$/.test(origin)
+    ) {
+      return true;
+    }
+    const originMatch = origin.match(
+      /^(https?):\/\/(\[[^\]]+\]|[^:/?#]+)(?::(\d+))?$/
+    );
+    return Boolean(originMatch && isPrivateOrLoopbackHost(originMatch[2]));
+  }
+  if (secFetchSite === 'cross-site') {
+    return false;
+  }
+  return true;
+}
+
 /**
  * 校验请求是否来自本机回环同端口地址或受信 Webview Origin，
  * 阻止跨端口本地服务（如本地其他端口的开发服务器）或跨站 DNS Rebinding 访问 API。

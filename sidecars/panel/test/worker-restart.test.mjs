@@ -42,7 +42,7 @@ function startSidecar(t) {
     api(path, handler, method) { routes.set(`${method} ${path}`, handler); }
   }
   runInNewContext(source, {
-    Worker, SidecarApp, BRIDGE_API_ROUTE_DEFS, isLocalHostRequest: () => true,
+    Worker, SidecarApp, BRIDGE_API_ROUTE_DEFS, isLocalHostRequest: () => true, isTrustedSidecarRequest: () => true,
     URL, Response, Date, setTimeout, clearTimeout, process: { env: {}, once() {} },
   });
   return {

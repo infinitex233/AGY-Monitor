@@ -50,7 +50,7 @@ import {
 import { handleMcpJsonRpcMessage } from '../mcp-entry.mjs';
 import { computeCapsuleLayoutMode } from '../src/components/layout/WindowOverlayShell.js';
 import { callSidecarApi, deliverCdpBridgeResponses } from '../src/core/httpClient.js';
-import { isLocalHostRequest } from '../backend/http-helpers.mjs';
+import { isLocalHostRequest, isTrustedSidecarRequest } from '../backend/http-helpers.mjs';
 import {
   getCacheToneClass,
   getSpeedToneClass,
@@ -3988,6 +3988,55 @@ test('Standalone Web server enforces loopback/non-loopback security boundaries, 
       headers: { host: `${host}:9090`, origin: `http://${host}:9000` },
     }), false);
   }
+  // Built-in SidecarApp trust boundary: allow cross-port loopback & RFC1918, reject public origins/hosts
+  assert.equal(
+    isTrustedSidecarRequest({
+      headers: { host: '127.0.0.1:41892', origin: 'http://127.0.0.1:52341', 'sec-fetch-site': 'cross-site' },
+    }),
+    true
+  );
+  assert.equal(
+    isLocalHostRequest({
+      headers: { host: '127.0.0.1:41892', origin: 'http://127.0.0.1:52341', 'sec-fetch-site': 'cross-site' },
+    }),
+    false
+  );
+  assert.equal(
+    isTrustedSidecarRequest({
+      headers: { host: '10.11.98.15:41892', origin: 'http://127.0.0.1:52341', 'sec-fetch-site': 'cross-site' },
+    }),
+    true
+  );
+  assert.equal(
+    isTrustedSidecarRequest({
+      headers: { host: '192.168.1.25:41892', origin: 'vscode-webview://abc123' },
+    }),
+    true
+  );
+  assert.equal(
+    isTrustedSidecarRequest({
+      headers: { host: '127.0.0.1:41892', origin: 'vscode-file://vscode-app' },
+    }),
+    true
+  );
+  assert.equal(
+    isTrustedSidecarRequest({
+      headers: { host: '127.0.0.1:41892', origin: 'https://evil.com', 'sec-fetch-site': 'cross-site' },
+    }),
+    false
+  );
+  assert.equal(
+    isTrustedSidecarRequest({
+      headers: { host: 'evil.com:41892' },
+    }),
+    false
+  );
+  assert.equal(
+    isTrustedSidecarRequest({
+      headers: { host: '127.0.0.1:41892', 'sec-fetch-site': 'cross-site' },
+    }),
+    false
+  );
   for (const args of [['--port'], ['--port='], ['-p', ' ']]) {
     assert.throws(() => parseStandaloneCliArgs(args, {}), /Invalid --port value/);
   }

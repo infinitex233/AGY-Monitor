@@ -12,7 +12,7 @@
 import { Worker } from 'node:worker_threads';
 import { Response, SidecarApp } from 'sidecar_sdk';
 import { BRIDGE_API_ROUTE_DEFS } from './shared/window-bridge-protocol.mjs';
-import { isLocalHostRequest, readLocalAsync } from './backend/http-helpers.mjs';
+import { isTrustedSidecarRequest, readLocalAsync } from './backend/http-helpers.mjs';
 
 const app = new SidecarApp();
 
@@ -208,7 +208,7 @@ async function forwardApiCall(pathname, method, data) {
 }
 
 async function handleProtectedApi(pathname, method, data, req) {
-  if (!isLocalHostRequest(req)) {
+  if (!isTrustedSidecarRequest(req)) {
     return new Response(JSON.stringify({ error: 'Forbidden host or origin' }), {
       status: 403,
       contentType: 'application/json',
