@@ -16,6 +16,7 @@ import {
   classifyWindowTargetEndpoint,
   createWindowBridgeController,
   extractRemoteHostMetadata,
+  isConfirmedDesktopTarget,
 } from '../backend/window-bridge.mjs';
 import {
   LOCAL_ENDPOINT_ID,
@@ -2463,6 +2464,161 @@ test('remote RPC enforces single Tier-1->Tier-2 deadline, clamps per-poll trajec
   await h.executeTelemetryAction({ conversationId: activeSel, range: 'today' }, { endpointId: epSub.id });
   const bgSubFetchedPoll2 = subFetchLog.filter((id) => subIds.includes(id));
   assert.equal(bgSubFetchedPoll2.length, 2, 'subsequent poll drains 2 more historical subagents');
+});
+
+test('Antigravity 2.40+ Remote-SSH title formats, null appConfig HTTP targets, WS RPC fallback caching, and dual-controller lease protection', async () => {
+  // 1. Both (SSH: host) and [SSH: host] set hasExplicitRemoteFlag and extract host metadata
+  const parenMeta = extractRemoteHostMetadata(null, 'project (SSH: 10.11.98.15) - Antigravity');
+  assert.equal(parenMeta.hasExplicitRemoteFlag, true);
+  assert.equal(parenMeta.stableHostKey, '10.11.98.15');
+  assert.equal(parenMeta.hostLabel, '10.11.98.15');
+
+  const bracketMeta = extractRemoteHostMetadata(null, 'project [SSH: 10.11.98.15] - Antigravity');
+  assert.equal(bracketMeta.hasExplicitRemoteFlag, true);
+  assert.equal(bracketMeta.stableHostKey, '10.11.98.15');
+  assert.equal(bracketMeta.hostLabel, '10.11.98.15');
+
+  // 2. HTTP 2.40+ SSH window with appConfig: null is recognized as a confirmed remote desktop target
+  const target = {
+    type: 'page',
+    url: 'http://127.0.0.1:54321/c/11111111-1111-1111-1111-111111111111',
+    title: 'project (SSH: 10.11.98.15) - Antigravity',
+    webSocketDebuggerUrl: 'ws://127.0.0.1:9222/devtools/page/abc',
+    isIdeWorkbench: false,
+  };
+  const probedInfo = {
+    origin: 'http://127.0.0.1:54321',
+    search: '',
+    title: 'project (SSH: 10.11.98.15) - Antigravity',
+    csrfToken: '',
+    appConfig: null,
+    hostDom: { hasTitlebar: true, hasAgentInputBox: true },
+  };
+  const localHubInfo = {
+    allPorts: new Set([41000]),
+    httpPorts: new Set([41000]),
+    httpsPorts: new Set(),
+    csrfTokens: new Set(),
+  };
+  assert.equal(isConfirmedDesktopTarget({ target, probedInfo, localHubInfo }), true);
+  const cls = classifyWindowTargetEndpoint({ target, probedInfo, localHubInfo });
+  assert.equal(cls.isRemote, true);
+  assert.equal(cls.stableHostKey, '10.11.98.15');
+  assert.equal(cls.hostLabel, '10.11.98.15');
+
+  // 3. Hanging HTTP fetch reserves budget for /connect-websocket fallback and caches ws transport
+  let fetchCalls = 0;
+  let wsCalls = 0;
+  class FakeWebSocket {
+    constructor(url) {
+      wsCalls += 1;
+      this.url = url;
+      this.listeners = new Map();
+      setTimeout(() => this._emit('open', {}), 15);
+    }
+    addEventListener(type, fn) {
+      if (!this.listeners.has(type)) this.listeners.set(type, []);
+      this.listeners.get(type).push(fn);
+    }
+    _emit(type, ev) {
+      for (const fn of this.listeners.get(type) || []) fn(ev);
+    }
+    send(raw) {
+      const msg = JSON.parse(raw);
+      setTimeout(() => {
+        this._emit('message', {
+          data: JSON.stringify({
+            streamId: msg.streamId,
+            payload: { userStatus: { ok: true, method: msg.procedure } },
+          }),
+        });
+      }, 15);
+    }
+    close() {}
+  }
+
+  const fakeWindow = {
+    location: { origin: 'http://127.0.0.1:54321', protocol: 'http:', host: '127.0.0.1:54321' },
+    __APP_CONFIG__: {},
+    fetch: (_url, init) => {
+      fetchCalls += 1;
+      return new Promise((_resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('hanging fetch')), 10000);
+        init?.signal?.addEventListener('abort', () => {
+          clearTimeout(timer);
+          reject(new Error('fetch aborted'));
+        });
+      });
+    },
+    WebSocket: FakeWebSocket,
+  };
+  const ctx = vm.createContext({
+    window: fakeWindow,
+    AbortSignal,
+    Date,
+    Math,
+    Promise,
+    Error,
+    JSON,
+    Number,
+    String,
+    Boolean,
+    setTimeout,
+    clearTimeout,
+  });
+
+  const expr1 = buildWindowRemoteRpcExpression('GetUserStatus', {}, 2500, 'http://127.0.0.1:54321');
+  const t0 = Date.now();
+  const res1 = await vm.runInContext(expr1, ctx);
+  assert.equal(res1.ok, true);
+  assert.equal(res1.transport, 'ws');
+  assert.equal(fetchCalls, 1);
+  assert.equal(wsCalls, 1);
+  assert.equal(fakeWindow.__agUmRemoteRpcTransport, 'ws');
+  assert.ok(Date.now() - t0 < 2400);
+
+  const expr2 = buildWindowRemoteRpcExpression('GetAllCascadeTrajectories', {}, 2500, 'http://127.0.0.1:54321');
+  const res2 = await vm.runInContext(expr2, ctx);
+  assert.equal(res2.ok, true);
+  assert.equal(res2.transport, 'ws');
+  assert.equal(fetchCalls, 1, 'second call skips fetch after ws transport is cached');
+  assert.equal(wsCalls, 2);
+
+  // 4. Dual-controller lease protection: follower start() must not overwrite live leader's lease
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-monitor-lease-test-'));
+  const leasePath = path.join(tempDir, 'window-bridge-lease.json');
+  try {
+    const otherLivePid = process.ppid;
+    assert.ok(otherLivePid > 0 && otherLivePid !== process.pid);
+    fs.writeFileSync(
+      leasePath,
+      JSON.stringify({
+        pid: otherLivePid,
+        bundleVersion: '1.3.7:9999999999999',
+        bridgePort: 51234,
+        bridgeToken: 'a'.repeat(64),
+        updatedAtMs: Date.now(),
+      })
+    );
+    const follower = createWindowBridgeController({
+      handleApiRequest: async () => ({ status: 200, body: '{}' }),
+      readAssetFn: async () => '',
+      getSettingsFn: () => ({ enableWindowOverlay: true, windowMountMode: 'composer' }),
+      getBundleVersionFn: () => '1.3.7:9999999999999',
+      env: { ANTIGRAVITY_DEVTOOLS_PORT_FILE: path.join(tempDir, 'nonexistent-port-file') },
+      leaseFilePath: leasePath,
+      autoConfigureIdeArgv: false,
+    });
+    follower.start();
+    await new Promise((r) => setTimeout(r, 250));
+    const afterStartLease = JSON.parse(fs.readFileSync(leasePath, 'utf8'));
+    assert.equal(afterStartLease.pid, otherLivePid);
+    assert.equal(afterStartLease.bridgePort, 51234);
+    assert.equal(follower.getBridgeInfo().running, false);
+    await follower.stop();
+  } finally {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
 });
 
 
