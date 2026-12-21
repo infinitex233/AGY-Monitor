@@ -6291,12 +6291,17 @@ return Boolean(
 pathname === '/api/settings' && (body?.__exportFileAction || body?.__bridgeAction === 'relaunch')
 );
 }
-async function callSidecarApi(path, { method = 'GET', body, abortKey = '', cdpTimeoutMs = 3500 } = {}) {
+async function callSidecarApi(path, { method = 'GET', body, abortKey = '', cdpTimeoutMs = 0 } = {}) {
 const upperMethod = method.toUpperCase();
 const nonIdempotent = isNonIdempotentPost(path, upperMethod, body);
+const initialBridgeCfg = getWindowBridgeConfig();
 const activeEndpointId =
-String(getWindowBridgeConfig()?.[WINDOW_BRIDGE_ENDPOINT_KEY] || LOCAL_ENDPOINT_ID).trim() ||
+String(initialBridgeCfg?.[WINDOW_BRIDGE_ENDPOINT_KEY] || LOCAL_ENDPOINT_ID).trim() ||
 LOCAL_ENDPOINT_ID;
+const isRemoteEp =
+activeEndpointId !== LOCAL_ENDPOINT_ID || Boolean(initialBridgeCfg?.isRemoteEndpoint);
+const effectiveCdpTimeoutMs =
+Number(cdpTimeoutMs) > 0 ? Number(cdpTimeoutMs) : isRemoteEp ? 25000 : 3500;
 const dedupKey = upperMethod === 'GET' && !abortKey ? `${activeEndpointId}::${path}` : '';
 if (dedupKey && inFlightGets.has(dedupKey)) {
 return inFlightGets.get(dedupKey);
@@ -6375,16 +6380,27 @@ return data;
 };
 const fallbackViaCdpWithRecovery = async (initialBridge) => {
 initialBridge.transportMode = 'cdp';
-try {
-return await callViaCdpBridge(initialBridge, path, {
+const runCdpOnce = () =>
+callViaCdpBridge(initialBridge, path, {
 method: upperMethod,
 body,
 signal,
-cdpTimeoutMs,
+cdpTimeoutMs: effectiveCdpTimeoutMs,
 });
+try {
+return await runCdpOnce();
 } catch (cdpErr) {
 if (signal?.aborted || cdpErr?.name === 'AbortError') {
 throw cdpErr;
+}
+if ((cdpErr?.retryable || (upperMethod === 'GET' && cdpErr?.httpStatus === 503)) && !nonIdempotent) {
+await new Promise((r) => setTimeout(r, 750));
+if (signal?.aborted) {
+const abortErr = new Error('Request aborted');
+abortErr.name = 'AbortError';
+throw abortErr;
+}
+return await runCdpOnce();
 }
 if (cdpErr?.httpStatus && cdpErr.httpStatus !== 403) {
 throw cdpErr;
@@ -6410,6 +6426,29 @@ return await execHttpOnce(bridge);
 if (signal?.aborted || fetchErr?.name === 'AbortError') {
 throw fetchErr;
 }
+let lastErr = fetchErr;
+if ((lastErr?.retryable || (upperMethod === 'GET' && lastErr?.httpStatus === 503)) && !nonIdempotent) {
+for (const delayMs of [650, 1400]) {
+await new Promise((r) => setTimeout(r, delayMs));
+if (signal?.aborted) {
+const abortErr = new Error('Request aborted');
+abortErr.name = 'AbortError';
+throw abortErr;
+}
+const latestBr = !sidecar?.fetch ? getWindowBridgeConfig() : null;
+try {
+return await execHttpOnce(latestBr);
+} catch (retryErr) {
+if (signal?.aborted || retryErr?.name === 'AbortError') {
+throw retryErr;
+}
+lastErr = retryErr;
+if (!(retryErr?.retryable || (upperMethod === 'GET' && retryErr?.httpStatus === 503))) {
+break;
+}
+}
+}
+}
 if (!bridge) {
 if (upperMethod === 'GET') {
 await new Promise((r) => setTimeout(r, 180));
@@ -6417,13 +6456,13 @@ if (!signal?.aborted) {
 return execHttpOnce(null);
 }
 }
-throw fetchErr;
+throw lastErr;
 }
-if (nonIdempotent && !fetchErr?.bridgeTokenRejected) {
-throw fetchErr;
+if (nonIdempotent && !lastErr?.bridgeTokenRejected) {
+throw lastErr;
 }
-if (fetchErr?.httpStatus && fetchErr.httpStatus !== 403) {
-throw fetchErr;
+if (lastErr?.httpStatus && lastErr.httpStatus !== 403) {
+throw lastErr;
 }
 return fallbackViaCdpWithRecovery(bridge);
 }

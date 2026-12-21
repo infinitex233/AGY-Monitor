@@ -32,7 +32,10 @@ import {
   roundMetric,
   saveJson,
 } from './config.mjs';
-import { getEndpointCacheStore } from './endpoint-registry.mjs';
+import {
+  getEndpointCacheStore,
+  shouldRemoteEndpointPreferTier2,
+} from './endpoint-registry.mjs';
 import { getCliStatusLineRuntimeStatus } from './cli-statusline-config.mjs';
 import { readLocalSummarySnapshot } from './cli-sqlite-reader.mjs';
 import { enumerateAndSyncConversations } from './local-scanner.mjs';
@@ -984,7 +987,7 @@ async function readTelemetrySources(
     : readLocalSummarySnapshot(undefined, { forceRefresh });
   const allTrajRes = localSummaries.available
     ? null
-    : await callLsRpc('GetAllCascadeTrajectories', {}, 5000, endpoint).catch(() => ({}));
+    : await callLsRpc('GetAllCascadeTrajectories', {}, isRemote ? 12000 : 5000, endpoint).catch(() => ({}));
 
   return enumerateAndSyncConversations({
     summariesObj: localSummaries.available
@@ -1614,7 +1617,7 @@ function buildActiveConversationAssembly({
 
 async function queryTelemetryModels(endpoint, forceRefresh) {
   const isRemote = Boolean(endpoint);
-  let userStatus = await callLsRpc('GetUserStatus', {}, 5000, endpoint)
+  let userStatus = await callLsRpc('GetUserStatus', {}, isRemote ? 8000 : 5000, endpoint)
     .then((data) => data?.userStatus)
     .catch(() => null);
   if (
@@ -1709,8 +1712,21 @@ export async function buildTelemetryPayloadInternal(
   const endpointLabel = isRemote ? String(endpoint.label || 'SSH') : '';
   const cacheStore = getEndpointCacheStore(endpoint);
   const settings = loadSettings();
-  const dynamicModelMap = await getTelemetryModels(endpoint, forceRefresh);
-  const sessions = await getTelemetrySources(requestedConvId, forceRefresh, endpoint);
+  const mayProbeTier1 =
+    isRemote &&
+    Boolean(String(endpoint?.baseUrl || '').trim()) &&
+    !shouldRemoteEndpointPreferTier2(endpoint);
+  let dynamicModelMap;
+  let sessions;
+  if (mayProbeTier1) {
+    dynamicModelMap = await getTelemetryModels(endpoint, forceRefresh);
+    sessions = await getTelemetrySources(requestedConvId, forceRefresh, endpoint);
+  } else {
+    [dynamicModelMap, sessions] = await Promise.all([
+      getTelemetryModels(endpoint, forceRefresh),
+      getTelemetrySources(requestedConvId, forceRefresh, endpoint),
+    ]);
+  }
   const { conversations, activeConvSummary, activeCascadeId } = sessions;
   const capsule = filterOpts.scope === 'capsule';
 

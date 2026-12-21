@@ -158,12 +158,17 @@ function isNonIdempotentPost(path, upperMethod, body) {
   );
 }
 
-export async function callSidecarApi(path, { method = 'GET', body, abortKey = '', cdpTimeoutMs = 3500 } = {}) {
+export async function callSidecarApi(path, { method = 'GET', body, abortKey = '', cdpTimeoutMs = 0 } = {}) {
   const upperMethod = method.toUpperCase();
   const nonIdempotent = isNonIdempotentPost(path, upperMethod, body);
+  const initialBridgeCfg = getWindowBridgeConfig();
   const activeEndpointId =
-    String(getWindowBridgeConfig()?.[WINDOW_BRIDGE_ENDPOINT_KEY] || LOCAL_ENDPOINT_ID).trim() ||
+    String(initialBridgeCfg?.[WINDOW_BRIDGE_ENDPOINT_KEY] || LOCAL_ENDPOINT_ID).trim() ||
     LOCAL_ENDPOINT_ID;
+  const isRemoteEp =
+    activeEndpointId !== LOCAL_ENDPOINT_ID || Boolean(initialBridgeCfg?.isRemoteEndpoint);
+  const effectiveCdpTimeoutMs =
+    Number(cdpTimeoutMs) > 0 ? Number(cdpTimeoutMs) : isRemoteEp ? 25000 : 3500;
   const dedupKey = upperMethod === 'GET' && !abortKey ? `${activeEndpointId}::${path}` : '';
 
   if (dedupKey && inFlightGets.has(dedupKey)) {
@@ -247,16 +252,27 @@ export async function callSidecarApi(path, { method = 'GET', body, abortKey = ''
 
   const fallbackViaCdpWithRecovery = async (initialBridge) => {
     initialBridge.transportMode = 'cdp';
-    try {
-      return await callViaCdpBridge(initialBridge, path, {
+    const runCdpOnce = () =>
+      callViaCdpBridge(initialBridge, path, {
         method: upperMethod,
         body,
         signal,
-        cdpTimeoutMs,
+        cdpTimeoutMs: effectiveCdpTimeoutMs,
       });
+    try {
+      return await runCdpOnce();
     } catch (cdpErr) {
       if (signal?.aborted || cdpErr?.name === 'AbortError') {
         throw cdpErr;
+      }
+      if ((cdpErr?.retryable || (upperMethod === 'GET' && cdpErr?.httpStatus === 503)) && !nonIdempotent) {
+        await new Promise((r) => setTimeout(r, 750));
+        if (signal?.aborted) {
+          const abortErr = new Error('Request aborted');
+          abortErr.name = 'AbortError';
+          throw abortErr;
+        }
+        return await runCdpOnce();
       }
       if (cdpErr?.httpStatus && cdpErr.httpStatus !== 403) {
         throw cdpErr;
@@ -286,6 +302,29 @@ export async function callSidecarApi(path, { method = 'GET', body, abortKey = ''
       if (signal?.aborted || fetchErr?.name === 'AbortError') {
         throw fetchErr;
       }
+      let lastErr = fetchErr;
+      if ((lastErr?.retryable || (upperMethod === 'GET' && lastErr?.httpStatus === 503)) && !nonIdempotent) {
+        for (const delayMs of [650, 1400]) {
+          await new Promise((r) => setTimeout(r, delayMs));
+          if (signal?.aborted) {
+            const abortErr = new Error('Request aborted');
+            abortErr.name = 'AbortError';
+            throw abortErr;
+          }
+          const latestBr = !sidecar?.fetch ? getWindowBridgeConfig() : null;
+          try {
+            return await execHttpOnce(latestBr);
+          } catch (retryErr) {
+            if (signal?.aborted || retryErr?.name === 'AbortError') {
+              throw retryErr;
+            }
+            lastErr = retryErr;
+            if (!(retryErr?.retryable || (upperMethod === 'GET' && retryErr?.httpStatus === 503))) {
+              break;
+            }
+          }
+        }
+      }
       if (!bridge) {
         // 辅助栏 Webview 在 Worker 热替换瞬间若有极短暂波动，延迟 180ms 自动无感重试一次
         if (upperMethod === 'GET') {
@@ -294,14 +333,14 @@ export async function callSidecarApi(path, { method = 'GET', body, abortKey = ''
             return execHttpOnce(null);
           }
         }
-        throw fetchErr;
+        throw lastErr;
       }
       // 仅阻断非幂等写接口在网络歧义失败时跨通道重放；幂等设置/同步操作仍允许无缝降级至 CDP
-      if (nonIdempotent && !fetchErr?.bridgeTokenRejected) {
-        throw fetchErr;
+      if (nonIdempotent && !lastErr?.bridgeTokenRejected) {
+        throw lastErr;
       }
-      if (fetchErr?.httpStatus && fetchErr.httpStatus !== 403) {
-        throw fetchErr;
+      if (lastErr?.httpStatus && lastErr.httpStatus !== 403) {
+        throw lastErr;
       }
       return fallbackViaCdpWithRecovery(bridge);
     }
