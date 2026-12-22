@@ -876,26 +876,39 @@ export function extractRemoteHostMetadata(appConfig, title = '') {
   const cleanHost = rawHost.replace(/^ssh(?:-remote)?\+/i, '').trim();
 
   let bracketedTitleHost = '';
+  let hasRemoteTitleTag = false;
   const titleText = String(title || '').trim();
   if (titleText) {
-    const m = titleText.match(/(?:\[SSH:\s*([^\]\r\n]+)\]|\(SSH:\s*([^)\r\n]+)\))/i);
-    if (m && (m[1] || m[2])) {
-      bracketedTitleHost = String(m[1] || m[2]).trim();
+    // 仅采信锚定在窗口标题末尾（可选 `- Antigravity` 后缀）的 SSH 标签，
+    // 防止普通对话/文件名中的 `(SSH: ...)` 片段被误作 stableHostKey 导致不同远端主机端点与缓存碰撞。
+    const anchoredMatch = titleText.match(
+      /(?:\[SSH:\s*([^\]\r\n]+)\]|\(SSH:\s*([^)\r\n]+)\))\s*(?:[-—·]\s*Antigravity\b)?\s*$/i
+    );
+    if (anchoredMatch && (anchoredMatch[1] || anchoredMatch[2])) {
+      bracketedTitleHost = String(anchoredMatch[1] || anchoredMatch[2]).trim();
+      hasRemoteTitleTag = Boolean(bracketedTitleHost);
     }
   }
 
+  // 仅依据显式 appConfig 远端字段置位 hasExplicitRemoteFlag，
+  // 避免本机窗口的对话标题或工作区名含 `(SSH: ...)` 时覆盖本机 Hub 端口/CSRF 强证据。
   const hasExplicitRemoteFlag = Boolean(
     cfg.isRemoteControl === true ||
       cfg.isRemote === true ||
       cfg.isSsh === true ||
       /^ssh/i.test(String(cfg.connectionType || cfg.windowMode || '').trim()) ||
-      cleanHost ||
-      bracketedTitleHost
+      cleanHost
   );
 
   const stableHostKey = cleanHost || bracketedTitleHost || '';
   const hostLabel = cleanHost || bracketedTitleHost || '';
-  return { hasExplicitRemoteFlag, stableHostKey, hostLabel, bracketedTitleHost };
+  return {
+    hasExplicitRemoteFlag,
+    hasRemoteTitleTag,
+    stableHostKey,
+    hostLabel,
+    bracketedTitleHost,
+  };
 }
 
 /**
@@ -966,12 +979,13 @@ export function isConfirmedDesktopTarget({
     probedInfo.appConfig && typeof probedInfo.appConfig === 'object' ? probedInfo.appConfig : null;
   const hostDom =
     probedInfo.hostDom && typeof probedInfo.hostDom === 'object' ? probedInfo.hostDom : null;
-  const hasHostDomSignal = Boolean(
-    hostDom?.hasTitlebar ||
-      hostDom?.hasAgentInputBox ||
-      hostDom?.hasAppLogoMenu ||
-      hostDom?.hasConversationView
-  );
+  const hostDomSignalCount = [
+    hostDom?.hasTitlebar,
+    hostDom?.hasAgentInputBox,
+    hostDom?.hasAppLogoMenu,
+    hostDom?.hasConversationView,
+  ].filter(Boolean).length;
+  const hasHostDomSignal = hostDomSignalCount > 0;
   const csrfToken = String(probedInfo.csrfToken || '').trim();
   const productName = String(cfg?.productName || '').trim();
   const appVersion = String(cfg?.appVersion || '').trim();
@@ -994,11 +1008,21 @@ export function isConfirmedDesktopTarget({
   if (productName && !hasKnownProductName) {
     return false;
   }
-  const remoteMeta = extractRemoteHostMetadata(cfg, probedInfo.title || target.title || '');
+  const effectiveTitle = String(probedInfo.title || target.title || '').trim();
+  const remoteMeta = extractRemoteHostMetadata(cfg, effectiveTitle);
   if (cfg && hasKnownProductName && (hasHostDomSignal || hasSemverAppVersion || matchesLocalCsrf)) {
     return true;
   }
   if (hasHostDomSignal && (remoteMeta.hasExplicitRemoteFlag || (Boolean(cfg) && hasSemverAppVersion))) {
+    return true;
+  }
+  // 3. Antigravity 2.40+ Remote-SSH HTTP 窗口可能缺少 window.__APP_CONFIG__（appConfig === null）：
+  //    要求至少 2 个独立 Antigravity 宿主 DOM 信号 + 锚定 SSH 后缀 + Antigravity 标题标识共同交叉印证。
+  if (
+    hostDomSignalCount >= 2 &&
+    remoteMeta.hasRemoteTitleTag &&
+    /\bantigravity\b/i.test(effectiveTitle)
+  ) {
     return true;
   }
 
@@ -1136,9 +1160,9 @@ export function classifyWindowTargetEndpoint({
     };
   }
 
-  // 2. 明确命中远端 / SSH 特征（显式 SSH/Remote 标记，或携带与本机不同的非空 CSRF 令牌）
+  // 2. 明确命中远端 / SSH 特征（显式 SSH/Remote 标记、携带与本机不同的非空 CSRF 令牌，或未命中本机 Hub 时的锚定 SSH 窗口标题）
   const hasDifferentCsrf = Boolean(csrfToken && localCsrfTokens.size > 0 && !localCsrfTokens.has(csrfToken));
-  if (remoteMeta.hasExplicitRemoteFlag || hasDifferentCsrf) {
+  if (remoteMeta.hasExplicitRemoteFlag || hasDifferentCsrf || remoteMeta.hasRemoteTitleTag) {
     return {
       isRemote: true,
       origin,
@@ -1193,7 +1217,7 @@ export function buildWindowRemoteRpcExpression(
   if (!isReadOnlyLsMethod(method)) {
     throw new Error(`RPC method ${method} is not allowed on remote endpoints`);
   }
-  const safeTimeout = Math.max(1000, Math.min(30000, Number(timeoutMs) || 5000));
+  const safeTimeout = Math.max(500, Math.min(30000, Number(timeoutMs) || 5000));
   const cleanExpectedOrigin = String(expectedOrigin || '').trim().replace(/\/+$/, '');
   return `(async () => {
     const methodName = ${JSON.stringify(method)};
@@ -1220,6 +1244,7 @@ export function buildWindowRemoteRpcExpression(
 
     const tryFetch = async (budgetMs) => {
       if (!hasFetch) return null;
+      let fetchTimer = null;
       try {
         const headers = { 'Content-Type': 'application/json' };
         if (csrfToken) headers['x-codeium-csrf-token'] = csrfToken;
@@ -1230,8 +1255,15 @@ export function buildWindowRemoteRpcExpression(
           headers,
           body: JSON.stringify(payloadObj),
         };
-        if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
-          init.signal = AbortSignal.timeout(Math.max(250, budgetMs));
+        const safeBudgetMs = Math.max(250, budgetMs);
+        if (typeof AbortController === 'function') {
+          const ctrl = new AbortController();
+          init.signal = ctrl.signal;
+          fetchTimer = setTimeout(() => {
+            try { ctrl.abort(); } catch {}
+          }, safeBudgetMs);
+        } else if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+          init.signal = AbortSignal.timeout(safeBudgetMs);
         }
         const res = await window.fetch(origin + procedure, init);
         fetchStatus = Number(res?.status || 0);
@@ -1242,6 +1274,8 @@ export function buildWindowRemoteRpcExpression(
         fetchErrMsg = (await res?.text?.().catch(() => '')) || ('HTTP ' + fetchStatus);
       } catch (err) {
         fetchErrMsg = err?.message || 'fetch failed';
+      } finally {
+        if (fetchTimer) clearTimeout(fetchTimer);
       }
       return null;
     };
@@ -1294,7 +1328,9 @@ export function buildWindowRemoteRpcExpression(
                 const msg = typeof frame.error === 'string'
                   ? frame.error
                   : frame.error?.message || frame.message || 'connect-websocket error';
-                finish(false, new Error(msg));
+                const appErr = new Error(msg);
+                appErr.isWsApplicationError = true;
+                finish(false, appErr);
                 return;
               }
               if (frame.payload !== undefined) {
@@ -1322,6 +1358,9 @@ export function buildWindowRemoteRpcExpression(
         return { ok: true, status: 200, transport: 'ws', data: wsResult };
       } catch (wsErr) {
         wsErrMsg = wsErr?.message || 'connect-websocket failed';
+        if (wsErr?.isWsApplicationError) {
+          return { ok: false, appError: true, status: 0, error: wsErrMsg };
+        }
         return null;
       }
     };
@@ -1330,7 +1369,10 @@ export function buildWindowRemoteRpcExpression(
     if (preferWs) {
       const fetchReserveMs = hasFetch ? Math.min(2000, Math.max(600, Math.floor(timeoutMs * 0.25))) : 0;
       const wsOut = await tryWs(Math.max(500, deadlineMs - Date.now() - fetchReserveMs));
-      if (wsOut) return wsOut;
+      if (wsOut?.ok) return wsOut;
+      if (wsOut?.appError) {
+        return { ok: false, appError: true, status: 0, error: wsOut.error };
+      }
       window.__agUmRemoteRpcTransport = '';
       const remainingForFetch = deadlineMs - Date.now();
       if (hasFetch && remainingForFetch >= 300) {
@@ -1352,14 +1394,32 @@ export function buildWindowRemoteRpcExpression(
       const remainingForWs = deadlineMs - Date.now();
       if (hasWs && remainingForWs >= 300) {
         const wsOut = await tryWs(remainingForWs);
-        if (wsOut) {
+        if (wsOut?.ok) {
           window.__agUmRemoteRpcTransport = 'ws';
           return wsOut;
+        }
+        if (wsOut?.appError) {
+          window.__agUmRemoteRpcTransport = 'ws';
+          return {
+            ok: false,
+            appError: true,
+            status: 0,
+            error: wsOut.error,
+            ...(fetchErrMsg ? { secondaryError: fetchErrMsg } : {}),
+          };
         }
       }
     }
 
-    return { ok: false, status: fetchStatus, error: fetchErrMsg || wsErrMsg || 'Remote window RPC failed' };
+    const primaryErr = preferWs ? (wsErrMsg || fetchErrMsg) : (fetchErrMsg || wsErrMsg);
+    return {
+      ok: false,
+      status: fetchStatus,
+      error: primaryErr || 'Remote window RPC failed',
+      ...(wsErrMsg && fetchErrMsg && wsErrMsg !== fetchErrMsg
+        ? { secondaryError: preferWs ? fetchErrMsg : wsErrMsg }
+        : {}),
+    };
   })()`;
 }
 
@@ -1555,19 +1615,66 @@ export function createWindowBridgeController(options) {
   const targetClassifyCache = new Map();
   let nodeDepsPromise = null;
   const BRIDGE_LEASE_TTL_MS = 30_000;
+  const BRIDGE_LEASE_CLOCK_SKEW_MS = 5_000;
   const DYNAMIC_ORIGIN_GRACE_MS = 15_000;
   const HUB_SEED_ORIGIN_TTL_MS = 15_000;
   const INITIAL_ORIGIN_RECOVERY_TIMEOUT_MS = 3600;
+  const REMOTE_ENDPOINT_RECOVERY_COOLDOWN_MS = 5_000;
+  let activeLeaseHeartbeat = null;
+  const remoteEndpointRecoveryCooldown = new Map();
+
+  function stopLeaseHeartbeat() {
+    if (activeLeaseHeartbeat) {
+      clearInterval(activeLeaseHeartbeat);
+      activeLeaseHeartbeat = null;
+    }
+  }
+
+  function startLeaseHeartbeat({ runGen, runSettingGen, bundleVersion }) {
+    stopLeaseHeartbeat();
+    if (!leaseFilePath || stopped) return;
+    activeLeaseHeartbeat = setInterval(() => {
+      if (stopped || runGen !== lifecycleGen || runSettingGen !== settingGen) {
+        stopLeaseHeartbeat();
+        return;
+      }
+      try {
+        const liveLease = loadJson(leaseFilePath, null);
+        if (isLeaseOwnedByOtherLiveLeader(liveLease, bundleVersion)) {
+          stopLeaseHeartbeat();
+          return;
+        }
+        const livePid = Number(liveLease?.pid || 0);
+        if (livePid > 0 && livePid !== process.pid && isPidAlive(livePid)) {
+          stopLeaseHeartbeat();
+          return;
+        }
+        saveJson(leaseFilePath, {
+          ...(liveLease && typeof liveLease === 'object' ? liveLease : {}),
+          pid: process.pid,
+          bundleVersion,
+          bridgePort: bridgePort > 0 ? bridgePort : Number(liveLease?.bridgePort || 0) || undefined,
+          bridgeToken: bridgeToken || String(liveLease?.bridgeToken || '') || undefined,
+          updatedAtMs: Date.now(),
+        });
+      } catch {
+        // 忽略租约心跳刷新异常
+      }
+    }, 5000);
+    activeLeaseHeartbeat.unref?.();
+  }
 
   function isLeaseOwnedByOtherLiveLeader(lease, currentBundleVer = String(getBundleVersionFn() || '')) {
     if (!lease || typeof lease !== 'object') return false;
     const leasePid = Number(lease.pid || 0);
-    const leaseAgeMs = Date.now() - Number(lease.updatedAtMs || 0);
+    const updatedAtMs = Number(lease.updatedAtMs || 0);
+    if (!(updatedAtMs > 0)) return false;
+    const leaseAgeMs = Date.now() - updatedAtMs;
     if (
       !(
         leasePid > 0 &&
         leasePid !== process.pid &&
-        leaseAgeMs >= 0 &&
+        leaseAgeMs >= -BRIDGE_LEASE_CLOCK_SKEW_MS &&
         leaseAgeMs < BRIDGE_LEASE_TTL_MS &&
         isPidAlive(leasePid)
       )
@@ -1706,7 +1813,9 @@ export function createWindowBridgeController(options) {
 
   async function ensureInitialSyncSettled(timeoutMs = INITIAL_ORIGIN_RECOVERY_TIMEOUT_MS) {
     if (initialOriginReconciled || completedInitialSync || stopped) return;
+    let resolveWaiter = null;
     const waitReconciled = new Promise((resolve) => {
+      resolveWaiter = resolve;
       originReconcileWaiters.push(resolve);
     });
     const pendingSync = (syncInFlight || syncAllWindows()).catch(() => {});
@@ -1722,6 +1831,54 @@ export function createWindowBridgeController(options) {
       ]);
     } finally {
       if (timer) clearTimeout(timer);
+      if (resolveWaiter) {
+        const idx = originReconcileWaiters.indexOf(resolveWaiter);
+        if (idx >= 0) originReconcileWaiters.splice(idx, 1);
+      }
+    }
+  }
+
+  async function waitForRemoteEndpointRegistration(
+    endpointId,
+    timeoutMs = INITIAL_ORIGIN_RECOVERY_TIMEOUT_MS
+  ) {
+    if (!endpointId || endpointId === LOCAL_ENDPOINT_ID || stopped) return;
+    if (getRegisteredRemoteEndpoint(endpointId)) return;
+    const nowMs = Date.now();
+    const lastAttemptMs = Number(remoteEndpointRecoveryCooldown.get(endpointId) || 0);
+    if (completedInitialSync && lastAttemptMs > 0 && nowMs - lastAttemptMs < REMOTE_ENDPOINT_RECOVERY_COOLDOWN_MS) {
+      return;
+    }
+    if (remoteEndpointRecoveryCooldown.size >= 64 && !remoteEndpointRecoveryCooldown.has(endpointId)) {
+      remoteEndpointRecoveryCooldown.delete(remoteEndpointRecoveryCooldown.keys().next().value);
+    }
+    remoteEndpointRecoveryCooldown.set(endpointId, nowMs);
+
+    let resolveWaiter = null;
+    const waitReconciled = new Promise((resolve) => {
+      resolveWaiter = resolve;
+      originReconcileWaiters.push(resolve);
+    });
+    const pendingSync = (syncInFlight || syncAllWindows()).catch(() => {});
+    let timer = null;
+    try {
+      await Promise.race([
+        waitReconciled,
+        pendingSync,
+        new Promise((resolve) => {
+          timer = setTimeout(resolve, Math.max(100, Number(timeoutMs) || INITIAL_ORIGIN_RECOVERY_TIMEOUT_MS));
+          timer.unref?.();
+        }),
+      ]);
+    } finally {
+      if (timer) clearTimeout(timer);
+      if (resolveWaiter) {
+        const idx = originReconcileWaiters.indexOf(resolveWaiter);
+        if (idx >= 0) originReconcileWaiters.splice(idx, 1);
+      }
+      if (getRegisteredRemoteEndpoint(endpointId)) {
+        remoteEndpointRecoveryCooldown.delete(endpointId);
+      }
     }
   }
 
@@ -1755,50 +1912,109 @@ export function createWindowBridgeController(options) {
     return handleApiRequest(pathname, method, data, { endpointId: authoritativeEndpointId });
   }
 
-  async function executeRpcBatch(rpcBatch, authoritativeEndpointId = LOCAL_ENDPOINT_ID) {
-    const responses = [];
-    for (const item of rpcBatch) {
-      const reqId = String(item?.id || '');
-      if (!reqId) continue;
-      try {
-        const parsedUrl = new URL(String(item.path || '/'), 'http://127.0.0.1');
-        if (!ALLOWED_BRIDGE_PATHS.has(parsedUrl.pathname)) {
-          responses.push({ id: reqId, ok: false, status: 404, error: 'Not found' });
-          continue;
-        }
-        const method = String(item.method || 'GET').toUpperCase();
-        const reqData =
-          method === 'GET'
-            ? Object.fromEntries(parsedUrl.searchParams.entries())
-            : item.body && typeof item.body === 'object'
-              ? item.body
-              : {};
-        const out = await invokeApiHandler(
-          parsedUrl.pathname,
-          method,
-          reqData,
-          authoritativeEndpointId
-        );
-        const status = Number(out?.status || 200);
-        const parsedBody = out?.body ? JSON.parse(out.body) : {};
-        if (status >= 200 && status < 300) {
-          responses.push({ id: reqId, ok: true, status, data: parsedBody });
-        } else {
-          responses.push({
-            id: reqId,
-            ok: false,
-            status,
-            error: parsedBody?.error || `HTTP ${status}`,
-          });
-        }
-      } catch (err) {
-        responses.push({
-          id: reqId,
-          ok: false,
-          status: 500,
-          error: err?.message || 'Internal bridge error',
-        });
+  async function executeSingleRpcItem(item, authoritativeEndpointId = LOCAL_ENDPOINT_ID) {
+    const reqId = String(item?.id || '');
+    if (!reqId) return null;
+    try {
+      const parsedUrl = new URL(String(item.path || '/'), 'http://127.0.0.1');
+      if (!ALLOWED_BRIDGE_PATHS.has(parsedUrl.pathname)) {
+        return { id: reqId, ok: false, status: 404, error: 'Not found' };
       }
+      const method = String(item.method || 'GET').toUpperCase();
+      const reqData =
+        method === 'GET'
+          ? Object.fromEntries(parsedUrl.searchParams.entries())
+          : item.body && typeof item.body === 'object'
+            ? item.body
+            : {};
+      const out = await invokeApiHandler(
+        parsedUrl.pathname,
+        method,
+        reqData,
+        authoritativeEndpointId
+      );
+      const status = Number(out?.status || 200);
+      const parsedBody = out?.body ? JSON.parse(out.body) : {};
+      if (status >= 200 && status < 300) {
+        return { id: reqId, ok: true, status, data: parsedBody };
+      }
+      return {
+        id: reqId,
+        ok: false,
+        status,
+        ...(parsedBody?.retryable ? { retryable: true } : {}),
+        error: parsedBody?.error || `HTTP ${status}`,
+      };
+    } catch (err) {
+      return {
+        id: reqId,
+        ok: false,
+        status: 500,
+        error: err?.message || 'Internal bridge error',
+      };
+    }
+  }
+
+  async function executeRpcBatch(
+    rpcBatch,
+    authoritativeEndpointId = LOCAL_ENDPOINT_ID,
+    { onItemResult = null, isAborted = null } = {}
+  ) {
+    const responses = [];
+    const emitResult = async (result) => {
+      if (!result) return true;
+      responses.push(result);
+      if (typeof onItemResult === 'function') {
+        const keepGoing = await onItemResult(result);
+        return keepGoing !== false;
+      }
+      return true;
+    };
+
+    // 将连续的只读 GET 合并为并发分组并就绪即刻投递，避免多个慢速远端遥测请求在同批内串行累加超时；
+    // 写请求（POST 等）仍严格按队列顺序串行执行，保持状态变更确定性。
+    let idx = 0;
+    while (idx < rpcBatch.length) {
+      if (isAborted?.()) break;
+      const item = rpcBatch[idx];
+      const method = String(item?.method || 'GET').toUpperCase();
+      if (method === 'GET') {
+        const getGroup = [];
+        while (
+          idx < rpcBatch.length &&
+          String(rpcBatch[idx]?.method || 'GET').toUpperCase() === 'GET'
+        ) {
+          getGroup.push(rpcBatch[idx]);
+          idx += 1;
+        }
+        let deliverChain = Promise.resolve(true);
+        let deliveryFailed = false;
+        await Promise.all(
+          getGroup.map((getItem) =>
+            executeSingleRpcItem(getItem, authoritativeEndpointId).then((resItem) => {
+              if (!resItem || deliveryFailed || isAborted?.()) return;
+              deliverChain = deliverChain.then(async (ok) => {
+                if (!ok || isAborted?.()) {
+                  deliveryFailed = true;
+                  return false;
+                }
+                const nextOk = await emitResult(resItem);
+                if (!nextOk) deliveryFailed = true;
+                return nextOk;
+              });
+              return deliverChain;
+            })
+          )
+        );
+        await deliverChain;
+        if (deliveryFailed || isAborted?.()) break;
+        continue;
+      }
+      idx += 1;
+      const resItem = await executeSingleRpcItem(item, authoritativeEndpointId);
+      if (isAborted?.()) break;
+      const ok = await emitResult(resItem);
+      if (!ok) break;
     }
     return responses;
   }
@@ -1820,6 +2036,9 @@ export function createWindowBridgeController(options) {
         return { port: 0, token: '' };
       }
       const persistedLease = leaseFilePath ? loadJson(leaseFilePath, null) : null;
+      if (leaseFilePath && isLeaseOwnedByOtherLiveLeader(persistedLease)) {
+        return { port: 0, token: '' };
+      }
       const persistedToken = String(persistedLease?.bridgeToken || '').trim();
       const persistedPort = Number(persistedLease?.bridgePort || 0);
       if (!bridgeToken) {
@@ -1978,18 +2197,7 @@ export function createWindowBridgeController(options) {
             !getRegisteredRemoteEndpoint(normalizedReqEndpoint) &&
             !stopped
           ) {
-            let syncWaitTimer = null;
-            try {
-              await Promise.race([
-                (syncInFlight || syncAllWindows()).catch(() => {}),
-                new Promise((resolve) => {
-                  syncWaitTimer = setTimeout(resolve, INITIAL_ORIGIN_RECOVERY_TIMEOUT_MS);
-                  syncWaitTimer.unref?.();
-                }),
-              ]);
-            } finally {
-              if (syncWaitTimer) clearTimeout(syncWaitTimer);
-            }
+            await waitForRemoteEndpointRegistration(normalizedReqEndpoint);
           }
 
           const out = await invokeApiHandler(parsedUrl.pathname, method, data, normalizedReqEndpoint);
@@ -2040,7 +2248,11 @@ export function createWindowBridgeController(options) {
       } else {
         await listenOnLoopback(0);
       }
-      if (stopped || startGen !== lifecycleGen) {
+      if (
+        stopped ||
+        startGen !== lifecycleGen ||
+        (leaseFilePath && isLeaseOwnedByOtherLiveLeader(loadJson(leaseFilePath, null)))
+      ) {
         await new Promise((resolve) => {
           srv.close(() => resolve());
           srv.closeIdleConnections?.();
@@ -2054,11 +2266,7 @@ export function createWindowBridgeController(options) {
       if ((started || Boolean(leaseFilePath)) && !initialOriginReconciled && !completedInitialSync) {
         seedLocalHubHttpOrigins();
       }
-      if (
-        leaseFilePath &&
-        bridgePort > 0 &&
-        !isLeaseOwnedByOtherLiveLeader(loadJson(leaseFilePath, null))
-      ) {
+      if (leaseFilePath && bridgePort > 0) {
         saveJson(leaseFilePath, {
           pid: process.pid,
           bundleVersion: String(getBundleVersionFn() || ''),
@@ -2289,7 +2497,12 @@ export function createWindowBridgeController(options) {
       canRelaunch: Boolean(canRelaunch),
       updatedAtMs: Date.now(),
     };
-    if (leasedBySelf && leaseFilePath && !isLeaseOwnedByOtherLiveLeader(loadJson(leaseFilePath, null), bundleVersion)) {
+    if (
+      !stopped &&
+      leasedBySelf &&
+      leaseFilePath &&
+      !isLeaseOwnedByOtherLiveLeader(loadJson(leaseFilePath, null), bundleVersion)
+    ) {
       const sig = `${nextState}:${lastBridgeStatus.aliveCount}:${lastBridgeStatus.targets}:${lastBridgeStatus.argvUpdatedThisBoot ? 1 : 0}:${lastBridgeStatus.launcherConfigured ? 1 : 0}:${lastBridgeStatus.hasReadOnlyShortcuts ? 1 : 0}:${lastBridgeStatus.canRelaunch ? 1 : 0}`;
       if (sig !== lastPersistedLeaseSig) {
         lastPersistedLeaseSig = sig;
@@ -2380,8 +2593,15 @@ export function createWindowBridgeController(options) {
       const lease = loadJson(leaseFilePath, null);
       currentLease = lease;
       const leasePid = Number(lease?.pid || 0);
-      const leaseAgeMs = Date.now() - Number(lease?.updatedAtMs || 0);
-      if (leasePid > 0 && leasePid !== process.pid && leaseAgeMs >= 0 && leaseAgeMs < BRIDGE_LEASE_TTL_MS && isPidAlive(leasePid)) {
+      const leaseUpdatedAtMs = Number(lease?.updatedAtMs || 0);
+      const leaseAgeMs = leaseUpdatedAtMs > 0 ? Date.now() - leaseUpdatedAtMs : Number.POSITIVE_INFINITY;
+      if (
+        leasePid > 0 &&
+        leasePid !== process.pid &&
+        leaseAgeMs >= -BRIDGE_LEASE_CLOCK_SKEW_MS &&
+        leaseAgeMs < BRIDGE_LEASE_TTL_MS &&
+        isPidAlive(leasePid)
+      ) {
         const leaseCmp = compareBundleVersions(lease?.bundleVersion, bundleVersion);
         if (leaseCmp > 0 && hasDiskVersionDrifted()) {
           onVersionDrift?.();
@@ -3101,43 +3321,38 @@ export function createWindowBridgeController(options) {
             }
             if (snapEndpointId === targetEndpointId && Array.isArray(snap.rpcBatch) && snap.rpcBatch.length > 0) {
               sawCdpTransport = true;
-              let leaseHeartbeat = null;
-              if (leasedBySelf && leaseFilePath) {
-                leaseHeartbeat = setInterval(() => {
-                  try {
-                    const liveLease = loadJson(leaseFilePath, null);
-                    if (isLeaseOwnedByOtherLiveLeader(liveLease, bundleVersion)) return;
-                    saveJson(leaseFilePath, {
-                      ...(liveLease && typeof liveLease === 'object' ? liveLease : {}),
-                      pid: process.pid,
-                      bundleVersion,
-                      bridgePort: bridgePort > 0 ? bridgePort : Number(liveLease?.bridgePort || 0) || undefined,
-                      bridgeToken: bridgeToken || String(liveLease?.bridgeToken || '') || undefined,
-                      updatedAtMs: Date.now(),
-                    });
-                  } catch {
-                    // 忽略租约心跳刷新异常
-                  }
-                }, 5000);
-                leaseHeartbeat.unref?.();
+              if (leasedBySelf && leaseFilePath && !isStaleRun()) {
+                startLeaseHeartbeat({ runGen, runSettingGen, bundleVersion });
               }
-              let rpcResults;
-              try {
-                rpcResults = await executeRpcBatch(snap.rpcBatch, targetEndpointId);
-              } finally {
-                if (leaseHeartbeat) clearInterval(leaseHeartbeat);
-              }
-              if (isStaleRun()) return { alive: false, dockKind: '', visible: false };
-              const deliverExpr = `(() => {
-                if (!${liveIdentityCheckJs}) return false;
-                ${windowOverlayRef}?.[${overlayMethods.deliverRpc}]?.(${JSON.stringify(rpcResults)});
+              let deliverFailed = false;
+              let deliveredInBatch = 0;
+              const deliverSingleResult = async (resultItem) => {
+                if (isStaleRun()) return false;
+                const deliverExpr = `(() => {
+                  if (!${liveIdentityCheckJs}) return false;
+                  ${windowOverlayRef}?.[${overlayMethods.deliverRpc}]?.(${JSON.stringify([resultItem])});
+                  return true;
+                })()`;
+                const deliverRes = await evalActive(wsUrl, deliverExpr);
+                if (isStaleRun() || deliverRes?.result?.result?.value !== true) {
+                  deliverFailed = true;
+                  return false;
+                }
+                deliveredInBatch += 1;
                 return true;
-              })()`;
-              const deliverRes = await evalActive(wsUrl, deliverExpr);
-              if (isStaleRun() || deliverRes?.result?.result?.value !== true) {
+              };
+              try {
+                await executeRpcBatch(snap.rpcBatch, targetEndpointId, {
+                  onItemResult: deliverSingleResult,
+                  isAborted: () => deliverFailed || isStaleRun(),
+                });
+              } finally {
+                stopLeaseHeartbeat();
+              }
+              if (isStaleRun() || deliverFailed) {
                 return { alive: false, dockKind: '', visible: false };
               }
-              relayedRpcCount += rpcResults.length;
+              relayedRpcCount += deliveredInBatch;
             }
             aliveCount += 1;
             if (isIdeChatFrame) {
@@ -3326,14 +3541,25 @@ export function createWindowBridgeController(options) {
     if (wsUrls.length === 0) {
       throw new Error(`No live CDP target for remote endpoint ${endpoint?.id || ''}`);
     }
-    const evalTimeoutMs = Math.max(cdpTimeoutMs, (Number(timeoutMs) || 5000) + 1500);
+    const totalTimeoutMs = Math.max(500, Math.min(30000, Number(timeoutMs) || 5000));
+    const deadlineMs = Date.now() + totalTimeoutMs;
     let lastError = null;
-    for (const wsUrl of wsUrls) {
+    for (let i = 0; i < wsUrls.length; i += 1) {
+      const wsUrl = wsUrls[i];
+      const remainingMs = deadlineMs - Date.now();
+      if (remainingMs < 500) {
+        break;
+      }
+      const evalTimeoutMs = Math.max(500, Math.min(totalTimeoutMs, remainingMs));
+      const attemptTimeoutMs = Math.max(
+        500,
+        evalTimeoutMs - Math.min(500, Math.floor(evalTimeoutMs * 0.25))
+      );
       const targetRec = endpoint?.targets instanceof Map ? endpoint.targets.get(wsUrl) : null;
       const expectedOrigin = String(
         targetRec?.origin || targetRec?.baseUrl || endpoint?.origin || endpoint?.baseUrl || ''
       ).trim();
-      const expr = buildWindowRemoteRpcExpression(method, body, timeoutMs, expectedOrigin);
+      const expr = buildWindowRemoteRpcExpression(method, body, attemptTimeoutMs, expectedOrigin);
       try {
         const res = await evaluateOnTarget(wsUrl, expr, evalTimeoutMs);
         if (res?.error || res?.result?.exceptionDetails) {
@@ -3349,8 +3575,15 @@ export function createWindowBridgeController(options) {
           return val.data ?? {};
         }
         lastError = new Error(val?.error || `Remote window RPC ${method} failed (${val?.status || 0})`);
+        if (val?.appError) {
+          lastError.isRemoteAppError = true;
+          throw lastError;
+        }
       } catch (err) {
         lastError = err;
+        if (err?.isRemoteAppError) {
+          throw err;
+        }
       }
     }
     throw lastError || new Error(`Remote window RPC ${method} failed`);
@@ -3440,9 +3673,32 @@ export function createWindowBridgeController(options) {
     stopped = true;
     started = false;
     completedInitialSync = false;
+    stopLeaseHeartbeat();
+    remoteEndpointRecoveryCooldown.clear();
     dynamicOriginEntries.clear();
     notifyOriginReconciled();
     initialOriginReconciled = false;
+
+    const releaseOwnedLease = (stickyPort = bridgePort) => {
+      if (!leaseFilePath) return;
+      try {
+        const curLease = loadJson(leaseFilePath, null);
+        if (curLease && Number(curLease.pid || 0) === process.pid) {
+          saveJson(leaseFilePath, {
+            ...curLease,
+            pid: 0,
+            updatedAtMs: 0,
+            bridgePort: stickyPort > 0 ? stickyPort : curLease.bridgePort,
+            bridgeToken: bridgeToken || curLease.bridgeToken,
+          });
+        }
+      } catch {
+        // 忽略停止时释放租约异常
+      }
+    };
+    // 在排空在途请求与关闭监听之前立即释放租约所有权，
+    // 防止慢速 HTTP 请求拖住 stop() 超过 Worker 1200ms 优雅退出上限导致残留活租约。
+    releaseOwnedLease(bridgePort);
     try {
       currentSyncAbortCtrl?.abort();
     } catch {
@@ -3500,15 +3756,34 @@ export function createWindowBridgeController(options) {
     if (serverStartPromise) {
       await serverStartPromise.catch(() => {});
     }
+    const prevBridgePort = bridgePort;
     if (server) {
       const srv = server;
       server = null;
       bridgePort = 0;
-      await new Promise((resolve) => {
-        srv.close(() => resolve());
-        srv.closeIdleConnections?.();
-      });
+      let closeDrainTimer = null;
+      let forceResolveTimer = null;
+      try {
+        await Promise.race([
+          new Promise((resolve) => {
+            srv.close(() => resolve());
+            srv.closeIdleConnections?.();
+          }),
+          new Promise((resolve) => {
+            closeDrainTimer = setTimeout(() => {
+              srv.closeAllConnections?.();
+              forceResolveTimer = setTimeout(resolve, 100);
+              forceResolveTimer.unref?.();
+            }, 350);
+            closeDrainTimer.unref?.();
+          }),
+        ]);
+      } finally {
+        if (closeDrainTimer) clearTimeout(closeDrainTimer);
+        if (forceResolveTimer) clearTimeout(forceResolveTimer);
+      }
     }
+    releaseOwnedLease(prevBridgePort);
   }
 
   function notifySettingChanged(enabled) {

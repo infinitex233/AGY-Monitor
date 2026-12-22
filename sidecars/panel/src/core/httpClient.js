@@ -68,6 +68,7 @@ export function deliverCdpBridgeResponses(responses) {
     } else {
       const err = new Error(item.error || `HTTP ${item.status || 500}`);
       err.httpStatus = item.status;
+      if (item.retryable) err.retryable = true;
       entry.reject(err);
     }
   }
@@ -158,10 +159,36 @@ function isNonIdempotentPost(path, upperMethod, body) {
   );
 }
 
+function sleepWithAbort(delayMs, signal) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      const abortErr = new Error('Request aborted');
+      abortErr.name = 'AbortError';
+      reject(abortErr);
+      return;
+    }
+    const onAbort = () => {
+      clearTimeout(timer);
+      const abortErr = new Error('Request aborted');
+      abortErr.name = 'AbortError';
+      reject(abortErr);
+    };
+    const timer = setTimeout(() => {
+      if (signal) signal.removeEventListener('abort', onAbort);
+      resolve();
+    }, delayMs);
+    if (signal) {
+      signal.addEventListener('abort', onAbort, { once: true });
+    }
+  });
+}
+
 export async function callSidecarApi(path, { method = 'GET', body, abortKey = '', cdpTimeoutMs = 0 } = {}) {
   const upperMethod = method.toUpperCase();
   const nonIdempotent = isNonIdempotentPost(path, upperMethod, body);
-  const initialBridgeCfg = getWindowBridgeConfig();
+  const initialSidecar = typeof window !== 'undefined' ? window.sidecar : null;
+  const initialBridgeCfg = !initialSidecar?.fetch ? getWindowBridgeConfig() : null;
+  const startedWithBridge = Boolean(initialBridgeCfg);
   const activeEndpointId =
     String(initialBridgeCfg?.[WINDOW_BRIDGE_ENDPOINT_KEY] || LOCAL_ENDPOINT_ID).trim() ||
     LOCAL_ENDPOINT_ID;
@@ -187,7 +214,15 @@ export async function callSidecarApi(path, { method = 'GET', body, abortKey = ''
     signal = requestController.signal;
   }
 
+  const isRetryableTransientError = (err) =>
+    !nonIdempotent && Boolean(err?.retryable || (upperMethod === 'GET' && err?.httpStatus === 503));
+
   const ensureEndpointUnchanged = (targetBridge) => {
+    if (startedWithBridge && !targetBridge) {
+      const goneErr = new Error('Bridge disconnected');
+      goneErr.name = 'AbortError';
+      throw goneErr;
+    }
     if (!targetBridge) return;
     const currentEndpointId =
       String(targetBridge[WINDOW_BRIDGE_ENDPOINT_KEY] || LOCAL_ENDPOINT_ID).trim() ||
@@ -251,38 +286,55 @@ export async function callSidecarApi(path, { method = 'GET', body, abortKey = ''
   };
 
   const fallbackViaCdpWithRecovery = async (initialBridge) => {
+    ensureEndpointUnchanged(initialBridge);
     initialBridge.transportMode = 'cdp';
-    const runCdpOnce = () =>
-      callViaCdpBridge(initialBridge, path, {
+    const cdpDeadlineMs = Date.now() + effectiveCdpTimeoutMs;
+    const runCdpOnce = (targetBridge, timeoutBudgetMs) => {
+      ensureEndpointUnchanged(targetBridge);
+      return callViaCdpBridge(targetBridge, path, {
         method: upperMethod,
         body,
         signal,
-        cdpTimeoutMs: effectiveCdpTimeoutMs,
+        cdpTimeoutMs: timeoutBudgetMs,
       });
+    };
+    let finalCdpErr = null;
     try {
-      return await runCdpOnce();
+      return await runCdpOnce(initialBridge, effectiveCdpTimeoutMs);
     } catch (cdpErr) {
       if (signal?.aborted || cdpErr?.name === 'AbortError') {
         throw cdpErr;
       }
-      if ((cdpErr?.retryable || (upperMethod === 'GET' && cdpErr?.httpStatus === 503)) && !nonIdempotent) {
-        await new Promise((r) => setTimeout(r, 750));
-        if (signal?.aborted) {
-          const abortErr = new Error('Request aborted');
-          abortErr.name = 'AbortError';
-          throw abortErr;
+      finalCdpErr = cdpErr;
+      if (isRetryableTransientError(cdpErr)) {
+        const retryDelayMs = 750;
+        const remainingBeforeSleep = cdpDeadlineMs - Date.now();
+        if (remainingBeforeSleep > retryDelayMs + 200) {
+          await sleepWithAbort(retryDelayMs, signal);
+          const retryBridge = getWindowBridgeConfig();
+          ensureEndpointUnchanged(retryBridge);
+          const retryBudgetMs = cdpDeadlineMs - Date.now();
+          if (retryBudgetMs >= 200) {
+            try {
+              return await runCdpOnce(retryBridge, retryBudgetMs);
+            } catch (retryErr) {
+              if (signal?.aborted || retryErr?.name === 'AbortError') {
+                throw retryErr;
+              }
+              finalCdpErr = retryErr;
+            }
+          }
         }
-        return await runCdpOnce();
       }
-      if (cdpErr?.httpStatus && cdpErr.httpStatus !== 403) {
-        throw cdpErr;
+      if (finalCdpErr?.httpStatus && finalCdpErr.httpStatus !== 403) {
+        throw finalCdpErr;
       }
-      if (nonIdempotent && !cdpErr?.notDelivered) {
-        throw cdpErr;
+      if (nonIdempotent && !finalCdpErr?.notDelivered) {
+        throw finalCdpErr;
       }
       // 热更新或守护重启期间若 CDP 尚未轮询投递，自动重置回 HTTP 并用最新桥接端口重试一次；
-      // 但若端点已切换（例如本地 <-> SSH），绝不将旧端点请求重放至新端点
-      const latestBridge = getWindowBridgeConfig() || initialBridge;
+      // 但若端点已切换（例如本地 <-> SSH）或桥接已移除，绝不将旧端点请求重放至新端点或宿主原点
+      const latestBridge = getWindowBridgeConfig();
       ensureEndpointUnchanged(latestBridge);
       latestBridge.transportMode = 'http';
       return execHttpOnce(latestBridge);
@@ -290,28 +342,26 @@ export async function callSidecarApi(path, { method = 'GET', body, abortKey = ''
   };
 
   const runRequest = async () => {
-    const sidecar = typeof window !== 'undefined' ? window.sidecar : null;
-    const bridge = !sidecar?.fetch ? getWindowBridgeConfig() : null;
-    if (bridge && bridge.transportMode === 'cdp') {
-      return fallbackViaCdpWithRecovery(bridge);
+    let activeBridge = initialBridgeCfg;
+    if (activeBridge && activeBridge.transportMode === 'cdp') {
+      return fallbackViaCdpWithRecovery(activeBridge);
     }
 
     try {
-      return await execHttpOnce(bridge);
+      return await execHttpOnce(activeBridge);
     } catch (fetchErr) {
       if (signal?.aborted || fetchErr?.name === 'AbortError') {
         throw fetchErr;
       }
       let lastErr = fetchErr;
-      if ((lastErr?.retryable || (upperMethod === 'GET' && lastErr?.httpStatus === 503)) && !nonIdempotent) {
+      let didTransientRetry = false;
+      if (isRetryableTransientError(lastErr)) {
+        didTransientRetry = true;
         for (const delayMs of [650, 1400]) {
-          await new Promise((r) => setTimeout(r, delayMs));
-          if (signal?.aborted) {
-            const abortErr = new Error('Request aborted');
-            abortErr.name = 'AbortError';
-            throw abortErr;
-          }
-          const latestBr = !sidecar?.fetch ? getWindowBridgeConfig() : null;
+          await sleepWithAbort(delayMs, signal);
+          const latestBr = startedWithBridge ? getWindowBridgeConfig() : null;
+          ensureEndpointUnchanged(latestBr);
+          activeBridge = latestBr;
           try {
             return await execHttpOnce(latestBr);
           } catch (retryErr) {
@@ -319,19 +369,18 @@ export async function callSidecarApi(path, { method = 'GET', body, abortKey = ''
               throw retryErr;
             }
             lastErr = retryErr;
-            if (!(retryErr?.retryable || (upperMethod === 'GET' && retryErr?.httpStatus === 503))) {
+            if (!isRetryableTransientError(retryErr)) {
               break;
             }
           }
         }
       }
-      if (!bridge) {
-        // 辅助栏 Webview 在 Worker 热替换瞬间若有极短暂波动，延迟 180ms 自动无感重试一次
-        if (upperMethod === 'GET') {
-          await new Promise((r) => setTimeout(r, 180));
-          if (!signal?.aborted) {
-            return execHttpOnce(null);
-          }
+      if (!startedWithBridge) {
+        // 辅助栏 Webview 在 Worker 热替换瞬间若有极短暂网络抖动，延迟 180ms 自动无感重试一次；
+        // 若此前已执行过 503 退避重试则不再叠加第 4 次请求
+        if (upperMethod === 'GET' && !didTransientRetry) {
+          await sleepWithAbort(180, signal);
+          return execHttpOnce(null);
         }
         throw lastErr;
       }
@@ -342,7 +391,9 @@ export async function callSidecarApi(path, { method = 'GET', body, abortKey = ''
       if (lastErr?.httpStatus && lastErr.httpStatus !== 403) {
         throw lastErr;
       }
-      return fallbackViaCdpWithRecovery(bridge);
+      const latestBridgeForCdp = getWindowBridgeConfig();
+      ensureEndpointUnchanged(latestBridgeForCdp);
+      return fallbackViaCdpWithRecovery(latestBridgeForCdp);
     }
   };
 
