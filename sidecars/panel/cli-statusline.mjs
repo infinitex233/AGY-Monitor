@@ -51,6 +51,8 @@ import {
   CLI_STATUS_SNAPSHOT_FILE,
   CLI_STATUSLINE_PRESETS,
   DATA_DIR,
+  LOCAL_CATALOG_FILE,
+  REMOTE_CATALOG_CACHE_FILE,
   TOPBAR_SLOT_KEYS,
   loadJson,
   loadSettings,
@@ -60,6 +62,12 @@ import {
   saveJson,
 } from './backend/config.mjs';
 import { computeStepCost, createStepModelResolver } from './backend/model-pricing.mjs';
+import {
+  MODEL_PRICING,
+  PLACEHOLDER_MAP,
+  getCloudStatus,
+  getPricingPhaseEpoch,
+} from './backend/pricing-catalog.mjs';
 import { findRecentStepTokPerSec } from './shared/telemetry-display-rules.mjs';
 import { normalizePathForWorkspaceMatch } from './shared/workspace-uri.mjs';
 
@@ -255,6 +263,28 @@ function listCliConversationCandidates(convDir, summariesMap) {
 }
 
 const MAX_CLI_EMPTY_SIG_MEMO = 64;
+
+function computeCliPricingCatalogSig() {
+  const status = getCloudStatus();
+  const phaseEpoch = getPricingPhaseEpoch();
+  const fileSig = (p) => {
+    try {
+      const st = statSync(p);
+      return `${Math.round(st.mtimeMs || 0)}:${st.size || 0}`;
+    } catch {
+      return '0:0';
+    }
+  };
+  return [
+    status?.catalogVersion || '',
+    status?.updatedAt || '',
+    phaseEpoch,
+    Object.keys(MODEL_PRICING).length,
+    Object.keys(PLACEHOLDER_MAP).length,
+    fileSig(LOCAL_CATALOG_FILE),
+    fileSig(REMOTE_CATALOG_CACHE_FILE),
+  ].join('|');
+}
 
 function computeCliTargetFileSig(cliRoot, cid, dbPath, pbPath) {
   const walInfo = dbPath ? computeSqliteWalSig(dbPath) : { exists: false, mtimeMs: 0, sig: '' };
@@ -472,7 +502,8 @@ function readCliTargetMetrics({
   }
 
   let { walInfo, dbMtimeMs, combinedSig } = fileSig;
-  let targetMemoKey = combinedSig ? `v2::${targetCid}::${combinedSig}` : '';
+  const pricingCatalogSig = computeCliPricingCatalogSig();
+  let targetMemoKey = combinedSig ? `v3::${targetCid}::${combinedSig}::${pricingCatalogSig}` : '';
   let memoMetrics = targetMemoKey && prevMemo?.targetKey === targetMemoKey ? prevMemo.metrics : null;
   let traj = null;
   let steps = [];
@@ -511,7 +542,9 @@ function readCliTargetMetrics({
           pbPath
         ));
         sqliteConfirmedEmptyOrReadable = !walInfo.exists || Boolean(rootTraj || rootReadStatus.confirmedEmpty);
-        targetMemoKey = combinedSig ? `v2::${targetCid}::${combinedSig}` : '';
+        targetMemoKey = combinedSig
+          ? `v3::${targetCid}::${combinedSig}::${pricingCatalogSig}`
+          : '';
         memoMetrics =
           targetMemoKey && prevMemo?.targetKey === targetMemoKey ? prevMemo.metrics : null;
       }
@@ -1093,9 +1126,22 @@ export function buildMergedCliCapsuleContext({
       ? Math.max(0, (Number.isFinite(stdinInTok) ? stdinInTok : 0) + (Number.isFinite(stdinOutTok) ? stdinOutTok : 0))
       : null;
 
-  const snapTps = localMetrics?.found && localDbNewerThanSnap
+  const localStepNewerThanSnap = Boolean(
+    localMetrics?.found &&
+      (localDbNewerThanSnap ||
+        (snapActive?.stepCount != null &&
+          Number(localMetrics.stepCount || 0) > Number(snapActive.stepCount || 0)))
+  );
+  const snapTps = localStepNewerThanSnap
     ? null
     : snapActive?.latestTokPerSec ?? snapActive?.lastKnownTokPerSec ?? null;
+  const snapLatestTtft = localStepNewerThanSnap ? null : snapActive?.latestTtftSec ?? null;
+  const snapLatestStepCost = localStepNewerThanSnap ? null : snapActive?.latestStepCostUsd ?? null;
+  const snapLatestCacheHit = localStepNewerThanSnap ? null : snapActive?.latestCacheHitPct ?? null;
+  const snapLatestPromptTokens = localStepNewerThanSnap
+    ? null
+    : snapActive?.latestPromptTokens ?? null;
+  const snapLatestAnomaly = localStepNewerThanSnap ? null : snapActive?.latestAnomaly ?? null;
 
   const hasTelemetry = Boolean(
     stdinData || localMetrics?.found || snapActive
@@ -1118,14 +1164,14 @@ export function buildMergedCliCapsuleContext({
     usedPct,
     tps: localMetrics?.tps ?? snapTps,
     avgTps: localMetrics?.avgTps ?? snapActive?.avgTokPerSec ?? null,
-    ttft: localMetrics?.ttft ?? snapActive?.latestTtftSec ?? null,
-    stepCost: localMetrics?.stepCost ?? snapActive?.latestStepCostUsd ?? null,
+    ttft: localMetrics?.ttft ?? snapLatestTtft,
+    stepCost: localMetrics?.stepCost ?? snapLatestStepCost,
     sessionCost: sessionCost ?? snapActive?.sessionCostUsd ?? null,
-    cacheHitPct: localMetrics?.cacheHitPct ?? snapActive?.latestCacheHitPct ?? null,
-    latestPromptTokens: localMetrics?.latestPromptTokens ?? snapActive?.latestPromptTokens ?? null,
+    cacheHitPct: localMetrics?.cacheHitPct ?? snapLatestCacheHit,
+    latestPromptTokens: localMetrics?.latestPromptTokens ?? snapLatestPromptTokens,
     sessionTokens:
       localMetrics?.sessionTokens ?? stdinSessionTokens ?? snapActive?.totalTokens ?? null,
-    latestAnomaly: localMetrics?.latestAnomaly ?? snapActive?.latestAnomaly ?? null,
+    latestAnomaly: localMetrics?.latestAnomaly ?? snapLatestAnomaly,
     sessionAnomalyCount:
       localMetrics?.sessionAnomalyCount ?? snapActive?.sessionAnomalyCount ?? 0,
   };

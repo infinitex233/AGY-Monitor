@@ -219,33 +219,35 @@ export const App = defineComponent({
       scheduleToastAutoClose(toast.id, toast.durationMs);
     }
 
+    const handleShellShortcutKeydown = (e) => {
+      if (!e || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (isEditableKeyTarget(e)) return;
+      const key = String(e.key || '');
+      const mappedView = APP_VIEW_SHORTCUT_MAP[key];
+      if (mappedView) {
+        e.preventDefault();
+        if (uiStore.getState().activeView !== mappedView) {
+          uiStore.setState({ activeView: mappedView });
+        }
+        return;
+      }
+      if (key === 'r' || key === 'R') {
+        e.preventDefault();
+        void fetchTelemetry({ force: true });
+        return;
+      }
+      if (key === '/') {
+        e.preventDefault();
+        sessionHeader.refs?.convSelect?.openAndFocusSearch?.();
+      }
+    };
+
     const shellEl = h(
       'main',
       {
         className: 'app-shell',
         tabIndex: -1,
-        onKeydown: (e) => {
-          if (!e || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
-          if (isEditableKeyTarget(e)) return;
-          const key = String(e.key || '');
-          const mappedView = APP_VIEW_SHORTCUT_MAP[key];
-          if (mappedView) {
-            e.preventDefault();
-            if (uiStore.getState().activeView !== mappedView) {
-              uiStore.setState({ activeView: mappedView });
-            }
-            return;
-          }
-          if (key === 'r' || key === 'R') {
-            e.preventDefault();
-            void fetchTelemetry({ force: true });
-            return;
-          }
-          if (key === '/') {
-            e.preventDefault();
-            sessionHeader.refs?.convSelect?.openAndFocusSearch?.();
-          }
-        },
+        onKeydown: handleShellShortcutKeydown,
       },
       [
         h('div', { className: 'top-deck' }, [sessionHeader.el, topPillNav.el]),
@@ -254,6 +256,7 @@ export const App = defineComponent({
         toastEl,
       ]
     );
+    shellEl.__handleShortcutKeydown = handleShellShortcutKeydown;
 
     function syncNavTabs() {
       topPillNav.setProps({

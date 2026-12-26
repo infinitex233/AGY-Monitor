@@ -224,6 +224,7 @@ export const SettingsView = defineComponent({
     const stepModelSelect = CustomSelect({
       modelValue: draftModelDisplayMode,
       icon: 'table',
+      chevronStyle: 'dual',
       options: getStepModelDisplayOptions(),
       onUpdateModelValue: (val) => {
         const nextMode = normalizeClientModelDisplayMode(val);
@@ -239,6 +240,7 @@ export const SettingsView = defineComponent({
     const windowMountSelect = CustomSelect({
       modelValue: draftWindowMountMode,
       icon: 'dock',
+      chevronStyle: 'dual',
       options: getMountModeOptions(),
       onUpdateModelValue: (val) => {
         const nextMode = normalizeClientWindowMountMode(val);
