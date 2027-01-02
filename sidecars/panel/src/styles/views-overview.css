@@ -119,6 +119,13 @@
   flex: 1;
 }
 
+button.live-task-title {
+  padding: 0;
+  border: none;
+  background: none;
+  text-align: left;
+}
+
 .live-task-title {
   font-size: var(--fs-base);
   font-weight: 600;

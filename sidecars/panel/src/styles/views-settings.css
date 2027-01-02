@@ -27,11 +27,15 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  white-space: nowrap;
 }
 
 .settings-version-logo {
   flex: 0 0 auto;
   display: block;
+  width: 18px;
+  height: 18px;
+  background: url('../../../../assets/agy-monitor-icon.png') center / contain no-repeat;
 }
 
 /* --- 主题色色卡选择器 (ThemeColorPicker) --- */

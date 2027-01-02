@@ -224,6 +224,14 @@ export function isCompactionStepItem(st) {
 }
 
 export const STEP_COLUMN_REGISTRY = Object.freeze({
+  // The table owns the badge and turn rail, including their sizing and filter handlers.
+  agent: {
+    key: 'agent',
+    thLabel: () => t('stepCol.agent.th'),
+    sigPart: (st) => [st.agentKind, st.agentOrdinal, st.agentIndex, st.agentRole, st.agentCustomRole].join(':'),
+    createCell: () => ({ td: h('td'), refs: {} }),
+    updateCell() {},
+  },
   step: {
     key: 'step',
     thLabel: () => t('stepCol.step.th'),

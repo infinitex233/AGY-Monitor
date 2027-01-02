@@ -587,13 +587,18 @@ export function buildBundle(panelDir = PANEL_DIR) {
     'src/styles/liquid-glass.css',
   ];
 
+  // Shadow DOM overlays have no plugin asset base URL. Embed the original transparent mark.
   const cssBundle =
     cssOrder
       .map(
         (rel) =>
           `/* --- ${rel} --- */\n${readFileSync(join(panelDir, rel), 'utf8').replace(/\r\n/g, '\n').trim()}`
       )
-      .join('\n\n') + '\n';
+      .join('\n\n')
+      .replace('../../../../assets/agy-monitor-icon.png', () => {
+        const icon = readFileSync(join(PANEL_DIR, '../../assets/agy-monitor-icon.png'));
+        return 'data:image/png;base64,' + icon.toString('base64');
+      }) + '\n';
 
   const jsOrder = [
     'shared/model-name-normalization.mjs',

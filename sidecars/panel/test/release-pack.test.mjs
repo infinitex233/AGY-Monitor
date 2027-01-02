@@ -21,6 +21,10 @@ test('the bundle asset version is content-based and named imports resolve agains
   const readHtml = () => readFileSync(join(dir, 'index.html'), 'utf8');
   buildBundle(dir);
   const first = readHtml();
+  const originalIcon = readFileSync(join(DEFAULT_REPO_ROOT, 'assets', 'agy-monitor-icon.png'));
+  assert.ok(readFileSync(join(dir, 'styles.css'), 'utf8').includes(
+    'data:image/png;base64,' + originalIcon.toString('base64')
+  ), 'settings must embed the unmodified brand icon for offline and overlay rendering');
   const version = first.match(/styles\.css\?v=([a-f0-9]{12})"/)[1];
   assert.ok(first.includes(`/app.js?v=${version}"`));
   buildBundle(dir);

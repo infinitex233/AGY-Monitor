@@ -14,6 +14,9 @@ export const SVG_ICON_DEFS = Object.freeze({
     { tag: 'path', attrs: { d: 'M13.5 8a5.5 5.5 0 1 1-1.4-3.7' } },
     { tag: 'path', attrs: { d: 'M13.5 2.2v2.6h-2.6' } },
   ],
+  'rotate-ccw': [
+    { tag: 'path', attrs: { d: 'M2.5 3v3.4H6M2.5 6.4a5.5 5.5 0 1 1 .5 4.4' } },
+  ],
   check: [
     { tag: 'path', attrs: { d: 'M3 8.5l3.2 3.2L13 4.8' } },
   ],
@@ -37,6 +40,12 @@ export const SVG_ICON_DEFS = Object.freeze({
   'chevrons-up-down': [
     { tag: 'path', attrs: { d: 'M5 6.2L8 3.2l3 3' } },
     { tag: 'path', attrs: { d: 'M5 9.8L8 12.8l3-3' } },
+  ],
+  branch: [
+    { tag: 'circle', attrs: { cx: '4', cy: '3', r: '1.7' } },
+    { tag: 'circle', attrs: { cx: '4', cy: '13', r: '1.7' } },
+    { tag: 'circle', attrs: { cx: '12', cy: '8', r: '1.7' } },
+    { tag: 'path', attrs: { d: 'M4 5v6M4 5c0 3 2 3 6 3' } },
   ],
   layers: [
     { tag: 'path', attrs: { d: 'M8 2L2 5.2 8 8.4l6-3.2L8 2z' } },

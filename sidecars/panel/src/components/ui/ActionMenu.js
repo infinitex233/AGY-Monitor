@@ -31,12 +31,14 @@ export const ActionMenu = defineComponent({
         'aria-expanded': 'false',
         'aria-label': props?.ariaLabel || 'More actions',
         title: props?.ariaLabel || 'More actions',
+        onkeydown: onMenuKeyDown,
         onclick: (e) => {
           e?.stopPropagation?.();
           if (isOpen) {
             close();
           } else {
             open();
+            focusItem('Home');
           }
         },
       },
@@ -46,6 +48,7 @@ export const ActionMenu = defineComponent({
     const menuEl = h('div', {
       className: `action-menu-popover${align === 'left' ? ' align-left' : ' align-right'}`,
       role: 'menu',
+      onkeydown: onMenuKeyDown,
       hidden: true,
     });
 
@@ -76,7 +79,7 @@ export const ActionMenu = defineComponent({
             disabled: Boolean(item.disabled),
             onclick: (e) => {
               e?.stopPropagation?.();
-              close();
+              closeAndFocus();
               if (!item.disabled && typeof item.onSelect === 'function') {
                 item.onSelect();
               }
@@ -135,6 +138,40 @@ export const ActionMenu = defineComponent({
       patchClasses(rootEl, { 'is-open': false });
       patchAttr(triggerBtn, 'aria-expanded', 'false');
       patchAttr(menuEl, 'hidden', true);
+      props.onClose?.();
+    }
+
+    function closeAndFocus() {
+      if (!isOpen) return;
+      close();
+      triggerBtn.focus?.({ preventScroll: true });
+    }
+
+    function focusItem(key, target) {
+      // Include controls supplied directly by SettingsView as well as generated items.
+      const enabled = Array.from(menuEl.children).filter(
+        (btn) => !btn.hasAttribute('disabled') && !btn.hasAttribute('hidden')
+      );
+      if (!enabled.length) return;
+      const current = enabled.indexOf(target);
+      let index = 0;
+      if (key === 'End') index = enabled.length - 1;
+      if (key === 'ArrowDown') index = (current + 1) % enabled.length;
+      if (key === 'ArrowUp') index = (Math.max(0, current) + enabled.length - 1) % enabled.length;
+      enabled[index].focus?.();
+    }
+
+    function onMenuKeyDown(e) {
+      if (e.key === 'Tab' && isOpen) {
+        closeAndFocus();
+        return; // Let the browser continue from the trigger in either direction.
+      }
+      if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+      if (!isOpen && (e.key === 'Home' || e.key === 'End')) return;
+      e.preventDefault?.();
+      e.stopPropagation?.();
+      open();
+      focusItem(e.key, e.target);
     }
 
     function onDocPointerDown(e) {
@@ -147,8 +184,7 @@ export const ActionMenu = defineComponent({
       if (!isOpen) return;
       if (e?.key === 'Escape') {
         e.preventDefault?.();
-        close();
-        triggerBtn.focus?.();
+        closeAndFocus();
       }
     }
 
@@ -178,6 +214,7 @@ export const ActionMenu = defineComponent({
         isOpen: () => isOpen,
         open,
         close,
+        closeAndFocus,
         setItems: (nextItems) => {
           rebuildItems(nextItems);
           positionMenu();

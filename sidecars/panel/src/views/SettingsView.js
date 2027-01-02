@@ -6,13 +6,14 @@
 
 import { defineComponent } from '../core/component.js';
 import {
+  usesLiquidGlass,
   normalizeClientFontScale,
   normalizeClientModernUi,
   normalizeClientThemeAccent,
   normalizeClientUiTheme,
 } from '../core/appearance.js';
 import { h, patchAttr, patchClasses, patchText } from '../core/domPatch.js';
-import { createBrandIcon, createSvgIcon, patchSvgIcon } from '../icons/SvgIcon.js';
+import { createSvgIcon, patchSvgIcon } from '../icons/SvgIcon.js';
 import { i18nStore, normalizeI18nLanguage, setI18nLanguage, t } from '../i18n/index.js';
 import {
   normalizeClientModelDisplayMode,
@@ -26,6 +27,7 @@ import {
 } from '../store/telemetryStore.js';
 import { getVisibleMonitorView, uiStore } from '../store/uiStore.js';
 import { ThemeColorPicker } from '../components/settings/ThemeColorPicker.js';
+import { ActionMenu } from '../components/ui/ActionMenu.js';
 import { CustomSelect } from '../components/ui/CustomSelect.js';
 import { CustomScrollbar } from '../components/ui/CustomScrollbar.js';
 import { SegmentedControl } from '../components/ui/SegmentedControl.js';
@@ -295,6 +297,7 @@ export const SettingsView = defineComponent({
         type: 'button',
         className: 'btn-secondary',
         onClick: async () => {
+          maintenanceMenu.refs.closeAndFocus();
           patchAttr(syncPricingBtn, 'disabled', true);
           patchText(syncPricingBtnText, t('settings.gen.syncingBtn'));
           showMaintFeedback(t('settings.gen.syncingMsg'), 0);
@@ -317,7 +320,13 @@ export const SettingsView = defineComponent({
       [createSvgIcon('refresh', { size: 12 }), syncPricingBtnText]
     );
 
-    const updatePluginBtnText = h('span', { text: t('settings.gen.checkUpdateBtn') });
+    const updatePluginBtnText = h('span');
+    function setUpdateLabel(label) {
+      patchText(updatePluginBtnText, label);
+      patchAttr(updatePluginBtn, 'title', label);
+      patchAttr(updatePluginBtn, 'aria-label', label);
+    }
+    const updateIcon = createSvgIcon('arrow-down', { size: 12 });
     const updatePluginBtn = h(
       'button',
       {
@@ -327,7 +336,7 @@ export const SettingsView = defineComponent({
           patchAttr(updatePluginBtn, 'disabled', true);
           try {
             if (!latestCloudStatus?.updateAvailable) {
-              patchText(updatePluginBtnText, t('settings.gen.checkingBtn'));
+              setUpdateLabel(t('settings.gen.checkingBtn'));
               showMaintFeedback(t('settings.gen.checkingMsg'), 0);
               const syncRes = await triggerCloudSync();
               const cs = syncRes?.cloudStatus || latestCloudStatus;
@@ -348,7 +357,7 @@ export const SettingsView = defineComponent({
                 return;
               }
             }
-            patchText(updatePluginBtnText, t('capsule.updating'));
+            setUpdateLabel(t('capsule.updating'));
             showMaintFeedback(t('settings.gen.downloadingMsg'), 0);
             const res = await triggerPluginUpdate();
             if (res?.cloudStatus) {
@@ -367,14 +376,16 @@ export const SettingsView = defineComponent({
           }
         },
       },
-      [createSvgIcon('arrow-down', { size: 12 }), updatePluginBtnText]
+      [updateIcon, updatePluginBtnText]
     );
+    setUpdateLabel(t('settings.gen.checkUpdateBtn'));
 
     const cacheLabelEl = h('span', {
       className: 'form-label',
       text: t('settings.oth.cacheLabel'),
     });
     const rebuildBtnText = h('span', { text: t('settings.oth.rebuildBtn') });
+    const rebuildIcon = createSvgIcon('refresh', { size: 12 });
     const rebuildCacheBtn = h(
       'button',
       {
@@ -382,6 +393,7 @@ export const SettingsView = defineComponent({
         className: 'btn-secondary',
         onClick: async () => {
           if (isRebuilding) return;
+          maintenanceMenu.refs.closeAndFocus();
           isRebuilding = true;
           patchAttr(rebuildCacheBtn, 'disabled', true);
           patchText(rebuildBtnText, t('settings.oth.rebuildingBtn'));
@@ -401,7 +413,7 @@ export const SettingsView = defineComponent({
           }
         },
       },
-      [createSvgIcon('refresh', { size: 12 }), rebuildBtnText]
+      [rebuildIcon, rebuildBtnText]
     );
 
     const resetBtnText = h('span', { text: t('settings.oth.resetAllBtn') });
@@ -435,6 +447,7 @@ export const SettingsView = defineComponent({
             return;
           }
           disarmResetConfirm();
+          maintenanceMenu.refs.closeAndFocus();
           isResetting = true;
           patchAttr(resetAllBtn, 'disabled', true);
           patchText(resetBtnText, t('settings.oth.resettingBtn'));
@@ -452,8 +465,56 @@ export const SettingsView = defineComponent({
           }
         },
       },
-      [resetBtnText]
+      [createSvgIcon('rotate-ccw'), resetBtnText]
     );
+
+    const versionBadge = h('span', { className: 'settings-version-badge' }, [
+      h('span', { className: 'settings-version-logo', 'aria-hidden': 'true' }),
+      h('span', { className: 'settings-product-name', text: 'AGY Monitor' }),
+      versionTagEl,
+    ]);
+    const maintenanceMenu = ActionMenu({
+      ariaLabel: t('settings.simple.maintMore'),
+      onClose: () => {
+        if (resetConfirmArmed) disarmResetConfirm();
+      },
+    });
+    const versionActions = h('div', { className: 'settings-compact-actions' });
+    const cacheActions = h('div', { className: 'settings-compact-actions' });
+    const versionRow = h('div', { className: 'form-row' }, [versionRowLabelEl, versionActions]);
+    const cacheRow = h('div', { className: 'form-row' }, [cacheLabelEl, cacheActions]);
+    let maintenanceGlass;
+    function syncMaintenanceLayout(glass) {
+      if (maintenanceGlass === glass) return;
+      maintenanceGlass = glass;
+      patchClasses(versionRow, { 'settings-maintenance': glass });
+      patchAttr(versionRowLabelEl, 'hidden', glass);
+      patchSvgIcon(updateIcon, glass ? 'download' : 'arrow-down');
+      patchSvgIcon(rebuildIcon, glass ? 'layers' : 'refresh');
+      patchAttr(resetAllBtn.firstChild, 'hidden', !glass);
+      // Reuse the same controls so progress and labels survive theme changes.
+      if (resetConfirmArmed) disarmResetConfirm();
+      maintenanceMenu.refs.close();
+      for (const btn of [syncPricingBtn, rebuildCacheBtn, resetAllBtn]) {
+        patchClasses(btn, { 'action-menu-item': glass, 'btn-secondary': !glass });
+        patchAttr(btn, 'role', glass ? 'menuitem' : null);
+        if (glass) maintenanceMenu.refs.menuEl.appendChild(btn);
+      }
+      if (glass) {
+        cacheRow.parentNode?.removeChild(cacheRow);
+        versionRow.insertBefore(versionBadge, versionActions);
+        versionActions.appendChild(updatePluginBtn);
+        versionActions.appendChild(maintenanceMenu.el);
+      } else {
+        maintenanceMenu.el.parentNode?.removeChild(maintenanceMenu.el);
+        maintPanel.appendChild(cacheRow);
+        versionActions.appendChild(versionBadge);
+        versionActions.appendChild(syncPricingBtn);
+        versionActions.appendChild(updatePluginBtn);
+        cacheActions.appendChild(rebuildCacheBtn);
+        cacheActions.appendChild(resetAllBtn);
+      }
+    }
 
     const maintPanel = h('section', { className: 'panel' }, [
       h('div', { className: 'panel-header settings-panel-header' }, [
@@ -463,24 +524,7 @@ export const SettingsView = defineComponent({
         ]),
         maintStatusText,
       ]),
-      h('div', { className: 'form-row' }, [
-        versionRowLabelEl,
-        h('div', { className: 'settings-compact-actions' }, [
-          h('span', { className: 'settings-version-badge' }, [
-            createBrandIcon({ size: 14, className: 'settings-version-logo' }),
-            versionTagEl,
-          ]),
-          syncPricingBtn,
-          updatePluginBtn,
-        ]),
-      ]),
-      h('div', { className: 'form-row' }, [
-        cacheLabelEl,
-        h('div', { className: 'settings-compact-actions' }, [
-          rebuildCacheBtn,
-          resetAllBtn,
-        ]),
-      ]),
+      versionRow,
     ]);
 
     const generalPane = h('div', { className: 'settings-tab-stack' }, [
@@ -491,6 +535,7 @@ export const SettingsView = defineComponent({
     function renderGeneralSettings(settings) {
       if (!settings) return;
       latestSettings = settings;
+      syncMaintenanceLayout(usesLiquidGlass(settings));
       draftLanguage = normalizeI18nLanguage(settings.language);
       draftUiTheme = normalizeClientModernUi(settings.modernUi)
         ? normalizeClientUiTheme(settings.uiTheme)
@@ -581,12 +626,14 @@ export const SettingsView = defineComponent({
     }
 
     function renderCloudStatus(cs) {
-      if (!cs) return;
+      if (!cs) {
+        setUpdateLabel(t('settings.gen.checkUpdateBtn'));
+        return;
+      }
       latestCloudStatus = cs;
       const { currentPluginVersion, latestPluginVersion, updateAvailable } = cs;
       patchText(versionTagEl, currentPluginVersion ? `v${currentPluginVersion}` : '—');
-      patchText(
-        updatePluginBtnText,
+      setUpdateLabel(
         updateAvailable && latestPluginVersion
           ? t('settings.gen.upgradeToBtn', { ver: latestPluginVersion })
           : t('settings.gen.checkUpdateBtn')
@@ -606,6 +653,7 @@ export const SettingsView = defineComponent({
       patchText(modelFormatLabelEl, t('settings.oth.modelFormat'));
       patchText(mountModeLabelEl, t('settings.str.mountMode'));
       patchText(maintTitleEl, t('settings.simple.maintTitle'));
+      maintenanceMenu.refs.setAriaLabel(t('settings.simple.maintMore'));
       patchText(versionRowLabelEl, t('settings.simple.versionRow'));
       patchText(cacheLabelEl, t('settings.oth.cacheLabel'));
       if (!syncPricingBtn.hasAttribute('disabled')) {
@@ -641,9 +689,7 @@ export const SettingsView = defineComponent({
         modelValue: draftWindowMountMode,
         options: getMountModeOptions(),
       });
-      if (latestCloudStatus) {
-        renderCloudStatus(latestCloudStatus);
-      }
+      renderCloudStatus(latestCloudStatus);
       renderBridgeMountDiag(latestWindowBridge);
     }
 
@@ -668,7 +714,10 @@ export const SettingsView = defineComponent({
     function syncActiveTab() {
       syncBridgeStateAlways();
       const ui = uiStore.getState();
-      if (getVisibleMonitorView(ui) !== 'settings') return;
+      if (getVisibleMonitorView(ui) !== 'settings') {
+        maintenanceMenu.refs.close();
+        return;
+      }
       const telemetry = telemetryStore.getState().telemetry;
       if (telemetry?.settings) renderGeneralSettings(telemetry.settings);
       if (telemetry?.cloudStatus) renderCloudStatus(telemetry.cloudStatus);
@@ -714,6 +763,7 @@ export const SettingsView = defineComponent({
       fontScaleSwitch.destroy();
       stepModelSelect.destroy();
       windowMountSelect.destroy();
+      maintenanceMenu.destroy();
       viewScrollbar.destroy();
     });
 

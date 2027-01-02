@@ -1404,6 +1404,7 @@ export const StepTableWidget = defineComponent({
           isSpacer: false,
           st,
           logicalIdx: idx,
+          agentStart: st.isSubagent && tableSteps[idx - 1]?.agentId !== st.agentId,
           isStripeEven: (idx & 1) === 1,
           hasReason: Boolean(hasReasonFlags && hasReasonFlags[idx]),
           rowKey: getStepSelectionKey(st, cascadeId),
@@ -1445,7 +1446,7 @@ export const StepTableWidget = defineComponent({
           const stripeSig = isVirtualized ? (item.isStripeEven ? 'E' : 'O') : 'N';
           const anomalySig = st.anomalySig || '';
           const compactSig = isCompactionStepItem(st) ? 'C' : '';
-          return `${locale}:${colOrderSig}:${stripeSig}:${badgeSig}:${anomalySig}:${compactSig}:${railActive}:${item.hasTurn}:${item.hasUp}:${item.hasDown}:${item.isStart}:${item.isLatest}:${item.prompt}:${parts}`;
+          return `${locale}:${colOrderSig}:${stripeSig}:${badgeSig}:${item.agentStart}:${anomalySig}:${compactSig}:${railActive}:${item.hasTurn}:${item.hasUp}:${item.hasDown}:${item.isStart}:${item.isLatest}:${item.prompt}:${parts}`;
         },
         createRow: (item) => {
           if (item.isSizer) {
@@ -1537,7 +1538,7 @@ export const StepTableWidget = defineComponent({
             const firstInner = firstColKey ? refs.cellMap.get(firstColKey)?.innerEl || null : null;
             const showSizerBadge = Boolean(showAgentBadge && firstInner && spec.badgeText);
             if (showSizerBadge && !refs.agentBadgeEl) {
-              refs.agentBadgeEl = h('span', { className: 'agent-badge', style: 'margin-right: 4px;' });
+              refs.agentBadgeEl = h('span', { className: 'agent-badge' });
             }
             if (firstInner && refs.agentBadgeEl) {
               if (refs.agentBadgeEl.parentNode !== firstInner || firstInner.firstChild !== refs.agentBadgeEl) {
@@ -1559,7 +1560,10 @@ export const StepTableWidget = defineComponent({
             return;
           }
           const { st, hasTurn, hasUp, hasDown, isStart, isLatest, prompt } = item;
-          patchClasses(tr, { 'is-stripe-even': Boolean(isVirtualized && item.isStripeEven) });
+          patchClasses(tr, {
+            'is-stripe-even': Boolean(isVirtualized && item.isStripeEven),
+            'is-agent-start': Boolean(item.agentStart),
+          });
           if (tr.dataset) {
             tr.dataset.hasReason = item.hasReason ? '1' : '0';
           }
@@ -1615,7 +1619,9 @@ export const StepTableWidget = defineComponent({
             refs.railEl = h('span', { className: 'turn-rail', 'aria-hidden': 'true' });
           }
           if (showAgentBadge && firstTd && !refs.agentBadgeEl) {
-            refs.agentBadgeEl = h('span', { className: 'agent-badge', style: 'margin-right: 4px;' });
+            refs.agentBadgeEl = interactiveBadges && onSelectAgentScopes
+              ? h('button', { type: 'button', className: 'agent-badge' })
+              : h('span', { className: 'agent-badge' });
           }
           if (firstTd) {
             if (refs.railEl && (refs.railEl.parentNode !== firstTd || firstTd.firstChild !== refs.railEl)) {
@@ -1637,18 +1643,7 @@ export const StepTableWidget = defineComponent({
             const badgeCls = getAgentBadgeClass(st.agentIndex || 0, !st.isSubagent);
             const clickableCls = interactiveBadges && onSelectAgentScopes ? ' is-clickable' : '';
             patchAttr(refs.agentBadgeEl, 'class', `agent-badge${clickableCls} ${badgeCls}`);
-            const badgeText = formatAgentBadgeText({
-              agentKind:
-                st.agentKind ||
-                (!st.isSubagent ? 'main' : st.isSideQuestion ? 'side_question' : 'subagent'),
-              agentOrdinal:
-                st.agentOrdinal || (st.isSideQuestion ? st.sideIndex || 0 : st.agentIndex || 0),
-              isMain: !st.isSubagent,
-              isSideQuestion: Boolean(st.isSideQuestion),
-              sideIndex: st.sideIndex || 0,
-              index: st.agentIndex || 0,
-              badgeText: st.agentBadge,
-            });
+            const badgeText = resolveBadgeTextForStep(st);
             patchText(refs.agentBadgeEl, badgeText);
 
             if (interactiveBadges && onSelectAgentScopes) {
@@ -1975,7 +1970,7 @@ export const StepTableWidget = defineComponent({
     function renderStepTable(
       tableSteps,
       cascadeId,
-      colKeys,
+      metricKeys,
       locale,
       {
         effectiveScopes = ['all'],
@@ -1983,6 +1978,7 @@ export const StepTableWidget = defineComponent({
         isMergedMultiAgents = false,
         showStepTurnRail = false,
         showStepAgentBadge = true,
+        separateAgentColumn = false,
         showStepSpeedColor = false,
         stepTokenComboFormat = undefined,
         displaySettings = {},
@@ -2053,6 +2049,9 @@ export const StepTableWidget = defineComponent({
         lastAbsorbedAllSteps = allConversationSteps;
       }
 
+      const showAgentBadge = Boolean(hasSubagents && showStepAgentBadge);
+      const agentColumn = showAgentBadge && separateAgentColumn;
+      const colKeys = agentColumn ? ['agent', ...metricKeys] : metricKeys;
       const colOrderSig = colKeys.join(',');
       const normTokenFmt = normalizeClientStepTokenComboFormat(stepTokenComboFormat);
       const normSortKey = String(sortKey || '');
@@ -2088,7 +2087,6 @@ export const StepTableWidget = defineComponent({
         sortDir: normSortDir,
       });
 
-      const showAgentBadge = Boolean(hasSubagents && showStepAgentBadge);
       const cellCtx = {
         hasSubagents,
         showAgentBadge,
@@ -2120,6 +2118,7 @@ export const StepTableWidget = defineComponent({
       patchClasses(stepsTableEl, {
         'has-turn-rail': railActive,
         'has-agent-badge': showAgentBadge,
+        'has-agent-column': agentColumn,
         'is-virtualized': isVirtualized,
       });
 

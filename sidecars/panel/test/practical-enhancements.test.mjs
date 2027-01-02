@@ -115,17 +115,19 @@ test('SettingsView shows the reported version and handles an update check withou
   });
 
   const versionBadge = view.el.querySelector('.settings-version-badge');
+  const version = versionBadge.querySelector('.text-mono');
+  assert.equal(versionBadge.querySelector('.settings-product-name').textContent, 'AGY Monitor');
   const status = view.el.querySelector('.settings-panel-status');
   const [checkForUpdates] = view.refs.updatePluginBtn._listeners.get('click');
-  assert.equal(versionBadge.textContent, '—');
+  assert.equal(version.textContent, '—');
 
   await checkForUpdates();
-  assert.equal(versionBadge.textContent, '—');
+  assert.equal(version.textContent, '—');
   assert.equal(status.textContent, 'Already up to date');
 
   cloudStatus = { currentPluginVersion: '1.2.3' };
   await checkForUpdates();
-  assert.equal(versionBadge.textContent, 'v1.2.3');
+  assert.equal(version.textContent, 'v1.2.3');
   assert.equal(status.textContent, 'Already up to date (v1.2.3)');
 });
 

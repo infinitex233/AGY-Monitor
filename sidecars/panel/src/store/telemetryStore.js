@@ -509,6 +509,17 @@ function sameFloatingPanelState(a, b) {
   );
 }
 
+// Progress and approval can change without starting a new timed activity.
+function sameLiveActivity(a, b) {
+  return a === b || (
+    a?.signature === b?.signature &&
+    a?.startedAtMs === b?.startedAtMs &&
+    a?.waitingApproval === b?.waitingApproval &&
+    a?.stepProgress === b?.stepProgress &&
+    a?.detail === b?.detail
+  );
+}
+
 export function isEquivalentTelemetry(prev, next) {
   if (!prev || !next) return false;
   if (prev === next) return true;
@@ -666,12 +677,7 @@ export function isEquivalentTelemetry(prev, next) {
   ) {
     return false;
   }
-  if (
-    pAct?.liveActivity?.signature !== nAct?.liveActivity?.signature ||
-    pAct?.liveActivity?.startedAtMs !== nAct?.liveActivity?.startedAtMs
-  ) {
-    return false;
-  }
+  if (!sameLiveActivity(pAct?.liveActivity, nAct?.liveActivity)) return false;
   if (pAct?.aggregated?.isRunning !== nAct?.aggregated?.isRunning) return false;
   if (
     pAct?.aggregated?.inputTokens !== nAct?.aggregated?.inputTokens ||
@@ -681,12 +687,7 @@ export function isEquivalentTelemetry(prev, next) {
   ) {
     return false;
   }
-  if (
-    pAct?.aggregated?.liveActivity?.signature !== nAct?.aggregated?.liveActivity?.signature ||
-    pAct?.aggregated?.liveActivity?.startedAtMs !== nAct?.aggregated?.liveActivity?.startedAtMs
-  ) {
-    return false;
-  }
+  if (!sameLiveActivity(pAct?.aggregated?.liveActivity, nAct?.aggregated?.liveActivity)) return false;
   if (pAct?.aggregated?.liveActivity?.agentId !== nAct?.aggregated?.liveActivity?.agentId) return false;
   if (pAct?.aggregated?.activeAgentId !== nAct?.aggregated?.activeAgentId) return false;
   if (pAct?.aggregated?.activeAgentBadge !== nAct?.aggregated?.activeAgentBadge) return false;
@@ -747,7 +748,7 @@ export function isEquivalentTelemetry(prev, next) {
       pa?.latestPromptTokens !== na?.latestPromptTokens ||
       pa?.stepCount !== na?.stepCount ||
       pa?.isRunning !== na?.isRunning ||
-      pa?.liveActivity?.signature !== na?.liveActivity?.signature ||
+      !sameLiveActivity(pa?.liveActivity, na?.liveActivity) ||
       pa?.latestTokPerSec !== na?.latestTokPerSec ||
       pa?.lastKnownTokPerSec !== na?.lastKnownTokPerSec ||
       pa?.latestTtftSec !== na?.latestTtftSec ||
@@ -1064,14 +1065,16 @@ export function isEquivalentTelemetry(prev, next) {
       pr?.title !== nr?.title ||
       pr?.isCurrentSelected !== nr?.isCurrentSelected ||
       pr?.isMainRunning !== nr?.isMainRunning ||
+      pr?.activityModelShort !== nr?.activityModelShort ||
+      pr?.modelShort !== nr?.modelShort ||
+      pr?.contextUsedPct !== nr?.contextUsedPct ||
       pr?.subagentCount !== nr?.subagentCount ||
       (pr?.swarmCount || 0) !== (nr?.swarmCount || 0) ||
       pr?.runningSubagentCount !== nr?.runningSubagentCount ||
       pr?.latestTokPerSec !== nr?.latestTokPerSec ||
       pr?.lastKnownTokPerSec !== nr?.lastKnownTokPerSec ||
       (pr?.runningSwarmCount || 0) !== (nr?.runningSwarmCount || 0) ||
-      pr?.mainActivity?.signature !== nr?.mainActivity?.signature ||
-      pr?.mainActivity?.startedAtMs !== nr?.mainActivity?.startedAtMs
+      !sameLiveActivity(pr?.mainActivity, nr?.mainActivity)
     ) {
       return false;
     }
@@ -1082,12 +1085,12 @@ export function isEquivalentTelemetry(prev, next) {
       if (
         pSubs[j]?.cascadeId !== nSubs[j]?.cascadeId ||
         pSubs[j]?.agentKind !== nSubs[j]?.agentKind ||
+        pSubs[j]?.activityModelShort !== nSubs[j]?.activityModelShort ||
         (pSubs[j]?.swarmState || '') !== (nSubs[j]?.swarmState || '') ||
         pSubs[j]?.role !== nSubs[j]?.role ||
         pSubs[j]?.isRunning !== nSubs[j]?.isRunning ||
         pSubs[j]?.stepCount !== nSubs[j]?.stepCount ||
-        pSubs[j]?.liveActivity?.signature !== nSubs[j]?.liveActivity?.signature ||
-        pSubs[j]?.liveActivity?.startedAtMs !== nSubs[j]?.liveActivity?.startedAtMs
+        !sameLiveActivity(pSubs[j]?.liveActivity, nSubs[j]?.liveActivity)
       ) {
         return false;
       }

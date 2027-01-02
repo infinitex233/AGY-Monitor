@@ -11,6 +11,8 @@ export const I18N_MESSAGES_EN_US = Object.freeze({
   'nav.settings': 'Settings',
 
   // Top Session Header
+  'header.windowShort': 'Current',
+  'header.latestShort': 'Latest',
   'header.followLatest': 'Follow Latest Session',
   'header.followCurrentWindow': 'Follow Current Window',
   'header.autoFollowBadge': 'Auto',
@@ -146,6 +148,7 @@ export const I18N_MESSAGES_EN_US = Object.freeze({
   'ovMetric.subCtxRatio': '{used} / {limit}',
 
   // Context Window Widget
+  'ctx.followShort': 'Follow active',
   'ctx.followActive': 'Follow Active ({badge})',
   'ctx.followActiveTitle': 'Automatically inspect the active or running agent context window',
   'ctx.expandMore': '+{count} More',
@@ -179,6 +182,8 @@ export const I18N_MESSAGES_EN_US = Object.freeze({
   'live.currentSession': 'Current Session',
   'live.switchSessionTitle': 'Switch monitor to session: {title}',
   'live.thinking': 'Thinking',
+  'live.approval': 'Awaiting approval',
+  'live.childCount': 'Subagents ({total})',
   'live.running': 'Running',
   'live.waiting': 'Waiting',
   'live.killed': 'Killed',
@@ -318,6 +323,7 @@ export const I18N_MESSAGES_EN_US = Object.freeze({
 
   // Step Table Columns (Headers & Option Labels)
   'stepCol.step.th': 'Step',
+  'stepCol.agent.th': 'Agent',
   'stepCol.time.th': 'Time',
   'stepCol.model.th': 'Model',
   'stepCol.tps.th': 'Speed',
@@ -334,6 +340,7 @@ export const I18N_MESSAGES_EN_US = Object.freeze({
   // Preferences
   'settings.simple.appearanceTitle': 'Appearance & Display',
   'settings.simple.maintTitle': 'Data & Maintenance',
+  'settings.simple.maintMore': 'More maintenance actions',
   'settings.simple.versionRow': 'Version & Pricing',
   'settings.saving': 'Saving…',
   'settings.saved': 'Saved',
@@ -367,7 +374,7 @@ export const I18N_MESSAGES_EN_US = Object.freeze({
   'settings.gen.syncingMsg': 'Syncing pricing catalog…',
   'settings.gen.syncedMsg': 'Pricing updated ({count} models)',
   'settings.gen.syncFallbackMsg': 'Sync failed, using local catalog',
-  'settings.gen.checkUpdateBtn': 'Check Updates',
+  'settings.gen.checkUpdateBtn': 'Check for Updates',
   'settings.gen.checkingBtn': 'Checking…',
   'settings.gen.checkingMsg': 'Checking for updates…',
   'settings.gen.checkFailedMsg': 'Check failed: {err}',

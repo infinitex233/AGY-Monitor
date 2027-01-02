@@ -131,6 +131,29 @@
   padding-right: calc(8px * var(--ui-font-scale, 1));
 }
 
+.steps-data-table.has-agent-column :is(th, td)[data-col="agent"] {
+  width: 1%;
+  padding-inline: calc(4px * var(--ui-font-scale, 1));
+}
+
+.steps-data-table.has-agent-column :is(th, td)[data-col="time"] {
+  padding-inline: calc(4px * var(--ui-font-scale, 1));
+}
+
+.steps-data-table:not(.has-agent-column) .agent-badge {
+  margin-right: 4px;
+}
+
+.steps-data-table button.agent-badge {
+  border: 0;
+  font-family: inherit;
+}
+
+.steps-data-table .agent-badge {
+  vertical-align: middle;
+  font-variant-numeric: tabular-nums;
+}
+
 .steps-data-table th[data-col="time"],
 .steps-data-table td[data-col="time"] {
   width: 1%;
@@ -160,6 +183,16 @@
   display: none !important;
 }
 
+/* Sorting must leave the time label on the same axis as the timestamps. */
+[data-ui-theme="liquid-glass"] .steps-data-table th[data-col="time"] .step-th-inner {
+  position: relative;
+}
+
+[data-ui-theme="liquid-glass"] .steps-data-table th[data-col="time"] .step-sort-icon {
+  position: absolute;
+  left: calc(100% + 2px);
+}
+
 .data-table tbody tr:not(.step-vspacer):not(.step-vsizer):hover {
   background: var(--surface-hover);
 }
@@ -185,7 +218,7 @@
   height: 0;
 }
 
-.data-table tbody tr.step-vsizer.has-bold-first td:first-child {
+.data-table tbody tr.step-vsizer.has-bold-first :is(td:first-child:not([data-col="agent"]), td[data-col="agent"] + td) {
   font-weight: 600;
 }
 
@@ -298,6 +331,10 @@
 .steps-data-table.has-turn-rail td:first-child {
   padding-left: 17px;
   padding-right: 17px;
+}
+
+.steps-data-table.has-turn-rail.has-agent-column :is(th, td)[data-col="agent"] {
+  padding-left: 17px;
 }
 
 .steps-data-table td:first-child {
@@ -422,7 +459,7 @@
   box-shadow: inset 2px 0 0 var(--accent-primary);
 }
 
-.data-table tbody tr.is-compaction td:first-child > span:not(.agent-badge):not(.turn-rail) {
+.data-table tbody tr.is-compaction :is(td:first-child:not([data-col="agent"]), td[data-col="agent"] + td) > span:not(.agent-badge):not(.turn-rail) {
   color: var(--accent-primary);
   font-weight: 600;
 }
@@ -439,7 +476,7 @@
   box-shadow: inset 2px 0 0 var(--metric-warn);
 }
 
-.data-table tbody tr.is-anomaly-warn td:first-child > span:not(.agent-badge):not(.turn-rail) {
+.data-table tbody tr.is-anomaly-warn :is(td:first-child:not([data-col="agent"]), td[data-col="agent"] + td) > span:not(.agent-badge):not(.turn-rail) {
   color: var(--metric-warn);
   font-weight: 600;
 }
@@ -456,7 +493,7 @@
   box-shadow: inset 2px 0 0 var(--metric-danger);
 }
 
-.data-table tbody tr.is-anomaly-danger td:first-child > span:not(.agent-badge):not(.turn-rail) {
+.data-table tbody tr.is-anomaly-danger :is(td:first-child:not([data-col="agent"]), td[data-col="agent"] + td) > span:not(.agent-badge):not(.turn-rail) {
   color: var(--metric-danger);
   font-weight: 600;
 }

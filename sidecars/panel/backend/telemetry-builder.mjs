@@ -1947,6 +1947,8 @@ export async function buildTelemetryPayloadInternal(
       : null;
 
     const stats = {
+      // A more recent child can supply the group metrics. Keep the main row's own model.
+      rootModelShort: lastRootStep ? resolveStepModel(lastRootStep).shortName || '' : '',
       modelShort,
       modelUpstream,
       latestTokPerSec,
@@ -1979,6 +1981,7 @@ export async function buildTelemetryPayloadInternal(
     const subItems = rawSubs.map((subSum, idx) => {
       const subCid = subSum.cascadeId;
       const subEntry = findTrajectoryCacheEntry(subCid, cacheStore);
+      const lastSubStep = subEntry?.steps?.at(-1);
       const {
         subSpec,
         isSideQ,
@@ -2037,6 +2040,7 @@ export async function buildTelemetryPayloadInternal(
             };
       return {
         cascadeId: subCid,
+        activityModelShort: lastSubStep ? resolveStepModel(lastSubStep).shortName || '' : '',
         index: subIndex,
         agentKind,
         agentOrdinal,
@@ -2170,6 +2174,7 @@ export async function buildTelemetryPayloadInternal(
       runningSubagentCount: runningSubList.length,
       runningSwarmCount: runningSubList.filter((s) => s.agentKind === 'swarm_worker').length,
       subagents: subItems,
+      activityModelShort: qStats.rootModelShort,
       modelShort: qStats.modelShort,
       modelUpstream: qStats.modelUpstream,
       latestTokPerSec: qStats.latestTokPerSec,

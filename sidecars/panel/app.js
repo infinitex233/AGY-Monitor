@@ -890,6 +890,9 @@ refresh: [
 { tag: 'path', attrs: { d: 'M13.5 8a5.5 5.5 0 1 1-1.4-3.7' } },
 { tag: 'path', attrs: { d: 'M13.5 2.2v2.6h-2.6' } },
 ],
+'rotate-ccw': [
+{ tag: 'path', attrs: { d: 'M2.5 3v3.4H6M2.5 6.4a5.5 5.5 0 1 1 .5 4.4' } },
+],
 check: [
 { tag: 'path', attrs: { d: 'M3 8.5l3.2 3.2L13 4.8' } },
 ],
@@ -913,6 +916,12 @@ warning: [
 'chevrons-up-down': [
 { tag: 'path', attrs: { d: 'M5 6.2L8 3.2l3 3' } },
 { tag: 'path', attrs: { d: 'M5 9.8L8 12.8l3-3' } },
+],
+branch: [
+{ tag: 'circle', attrs: { cx: '4', cy: '3', r: '1.7' } },
+{ tag: 'circle', attrs: { cx: '4', cy: '13', r: '1.7' } },
+{ tag: 'circle', attrs: { cx: '12', cy: '8', r: '1.7' } },
+{ tag: 'path', attrs: { d: 'M4 5v6M4 5c0 3 2 3 6 3' } },
 ],
 layers: [
 { tag: 'path', attrs: { d: 'M8 2L2 5.2 8 8.4l6-3.2L8 2z' } },
@@ -1265,6 +1274,8 @@ const I18N_MESSAGES_ZH_CN = Object.freeze({
 'nav.overview': '实时监控',
 'nav.consumption': '用量统计',
 'nav.settings': '偏好设置',
+'header.windowShort': '本窗',
+'header.latestShort': '最新',
 'header.followLatest': '跟随最新会话',
 'header.followCurrentWindow': '跟随当前窗口会话',
 'header.autoFollowBadge': '自动',
@@ -1390,6 +1401,7 @@ const I18N_MESSAGES_ZH_CN = Object.freeze({
 'ovMetric.subStepCost': '本次 {cost}',
 'ovMetric.subInOutTokens': '入 {inTok} · 出 {outTok}',
 'ovMetric.subCtxRatio': '{used} / {limit}',
+'ctx.followShort': '跟随活跃',
 'ctx.followActive': '跟随活跃 ({badge})',
 'ctx.followActiveTitle': '自动展示当前正在运行或最新活跃的代理上下文窗口',
 'ctx.expandMore': '+{count} 展开',
@@ -1421,6 +1433,8 @@ const I18N_MESSAGES_ZH_CN = Object.freeze({
 'live.currentSession': '当前会话',
 'live.switchSessionTitle': '点击切换查看会话：{title}',
 'live.thinking': '推理中',
+'live.approval': '等待确认',
+'live.childCount': '{total} 个子代理',
 'live.running': '运行中',
 'live.waiting': '待命中',
 'live.killed': '已终止',
@@ -1552,6 +1566,7 @@ const I18N_MESSAGES_ZH_CN = Object.freeze({
 'export.copyFailed': '复制失败，请检查剪贴板权限',
 'export.closeToast': '关闭提示',
 'stepCol.step.th': '步序',
+'stepCol.agent.th': '代理',
 'stepCol.time.th': '时间',
 'stepCol.model.th': '模型',
 'stepCol.tps.th': '速度',
@@ -1566,6 +1581,7 @@ const I18N_MESSAGES_ZH_CN = Object.freeze({
 'stepCol.cost.th': '费用',
 'settings.simple.appearanceTitle': '外观与显示',
 'settings.simple.maintTitle': '数据与维护',
+'settings.simple.maintMore': '更多维护操作',
 'settings.simple.versionRow': '版本与价格',
 'settings.saving': '保存中…',
 'settings.saved': '已保存',
@@ -1726,6 +1742,8 @@ const I18N_MESSAGES_EN_US = Object.freeze({
 'nav.overview': 'Live',
 'nav.consumption': 'Usage',
 'nav.settings': 'Settings',
+'header.windowShort': 'Current',
+'header.latestShort': 'Latest',
 'header.followLatest': 'Follow Latest Session',
 'header.followCurrentWindow': 'Follow Current Window',
 'header.autoFollowBadge': 'Auto',
@@ -1851,6 +1869,7 @@ const I18N_MESSAGES_EN_US = Object.freeze({
 'ovMetric.subStepCost': 'Step {cost}',
 'ovMetric.subInOutTokens': 'In {inTok} · Out {outTok}',
 'ovMetric.subCtxRatio': '{used} / {limit}',
+'ctx.followShort': 'Follow active',
 'ctx.followActive': 'Follow Active ({badge})',
 'ctx.followActiveTitle': 'Automatically inspect the active or running agent context window',
 'ctx.expandMore': '+{count} More',
@@ -1882,6 +1901,8 @@ const I18N_MESSAGES_EN_US = Object.freeze({
 'live.currentSession': 'Current Session',
 'live.switchSessionTitle': 'Switch monitor to session: {title}',
 'live.thinking': 'Thinking',
+'live.approval': 'Awaiting approval',
+'live.childCount': 'Subagents ({total})',
 'live.running': 'Running',
 'live.waiting': 'Waiting',
 'live.killed': 'Killed',
@@ -2013,6 +2034,7 @@ const I18N_MESSAGES_EN_US = Object.freeze({
 'export.copyFailed': 'Copy failed, check clipboard permissions',
 'export.closeToast': 'Dismiss notification',
 'stepCol.step.th': 'Step',
+'stepCol.agent.th': 'Agent',
 'stepCol.time.th': 'Time',
 'stepCol.model.th': 'Model',
 'stepCol.tps.th': 'Speed',
@@ -2027,6 +2049,7 @@ const I18N_MESSAGES_EN_US = Object.freeze({
 'stepCol.cost.th': 'Cost',
 'settings.simple.appearanceTitle': 'Appearance & Display',
 'settings.simple.maintTitle': 'Data & Maintenance',
+'settings.simple.maintMore': 'More maintenance actions',
 'settings.simple.versionRow': 'Version & Pricing',
 'settings.saving': 'Saving…',
 'settings.saved': 'Saved',
@@ -2058,7 +2081,7 @@ const I18N_MESSAGES_EN_US = Object.freeze({
 'settings.gen.syncingMsg': 'Syncing pricing catalog…',
 'settings.gen.syncedMsg': 'Pricing updated ({count} models)',
 'settings.gen.syncFallbackMsg': 'Sync failed, using local catalog',
-'settings.gen.checkUpdateBtn': 'Check Updates',
+'settings.gen.checkUpdateBtn': 'Check for Updates',
 'settings.gen.checkingBtn': 'Checking…',
 'settings.gen.checkingMsg': 'Checking for updates…',
 'settings.gen.checkFailedMsg': 'Check failed: {err}',
@@ -2235,7 +2258,7 @@ return { I18N_DICTIONARIES, normalizeI18nLanguage, detectHostSystemLocale, i18nS
 })();
 
 // --- src/core/appearance.js ---
-const { THEME_ACCENT_PRESETS, FONT_SCALE_FACTORS, PANEL_SCALE_FACTORS, normalizeClientThemeAccent, normalizeClientFontScale, normalizeClientUiTheme, resolveSettingsUiTheme, isLiquidGlassActiveForElement, normalizeClientModernUi, resolveSettingsModernUi, isModernUiActiveForElement, parseCssColorLuminance, detectHostColorScheme, applyAppearanceToRoot, readElementAxisScale, readElementCssZoom, readUntransformedAnchorRect, attachLiquidGlassSheen } = (() => {
+const { THEME_ACCENT_PRESETS, FONT_SCALE_FACTORS, PANEL_SCALE_FACTORS, normalizeClientThemeAccent, normalizeClientFontScale, normalizeClientUiTheme, resolveSettingsUiTheme, usesLiquidGlass, isLiquidGlassActiveForElement, normalizeClientModernUi, resolveSettingsModernUi, isModernUiActiveForElement, parseCssColorLuminance, detectHostColorScheme, applyAppearanceToRoot, readElementAxisScale, readElementCssZoom, readUntransformedAnchorRect, attachLiquidGlassSheen } = (() => {
 const THEME_ACCENT_PRESETS = Object.freeze([
 { key: 'host', labelKey: 'settings.gen.accentHost', cssColor: '' },
 { key: 'blue', labelKey: 'settings.gen.accentBlue', cssColor: 'hsl(217 84% 53%)' },
@@ -2278,6 +2301,9 @@ return 'liquid_glass';
 function resolveSettingsUiTheme(settings) {
 if (!settings || typeof settings !== 'object') return 'liquid_glass';
 return normalizeClientUiTheme(settings.uiTheme);
+}
+function usesLiquidGlass(settings) {
+return resolveSettingsModernUi(settings) && resolveSettingsUiTheme(settings) === 'liquid_glass';
 }
 function isLiquidGlassActiveForElement(el) {
 let cur = el || null;
@@ -2676,8 +2702,7 @@ setAttrIfChanged(targetEl, 'data-modern-ui', 'true');
 } else {
 removeAttrIfPresent(targetEl, 'data-modern-ui');
 }
-const uiThemeKey = resolveSettingsUiTheme(settings);
-const effectiveThemeAttr = isModernUi && uiThemeKey === 'liquid_glass' ? 'liquid-glass' : 'default';
+const effectiveThemeAttr = usesLiquidGlass(settings) ? 'liquid-glass' : 'default';
 setAttrIfChanged(targetEl, 'data-ui-theme', effectiveThemeAttr);
 if (includeFontScale) {
 const scaleKey = normalizeClientFontScale(settings?.fontScale);
@@ -2869,7 +2894,7 @@ rootEl.removeEventListener('pointermove', onPointerMove);
 rootEl.removeEventListener('pointerleave', onPointerLeave);
 };
 }
-return { THEME_ACCENT_PRESETS, FONT_SCALE_FACTORS, PANEL_SCALE_FACTORS, normalizeClientThemeAccent, normalizeClientFontScale, normalizeClientUiTheme, resolveSettingsUiTheme, isLiquidGlassActiveForElement, normalizeClientModernUi, resolveSettingsModernUi, isModernUiActiveForElement, parseCssColorLuminance, detectHostColorScheme, applyAppearanceToRoot, readElementAxisScale, readElementCssZoom, readUntransformedAnchorRect, attachLiquidGlassSheen };
+return { THEME_ACCENT_PRESETS, FONT_SCALE_FACTORS, PANEL_SCALE_FACTORS, normalizeClientThemeAccent, normalizeClientFontScale, normalizeClientUiTheme, resolveSettingsUiTheme, usesLiquidGlass, isLiquidGlassActiveForElement, normalizeClientModernUi, resolveSettingsModernUi, isModernUiActiveForElement, parseCssColorLuminance, detectHostColorScheme, applyAppearanceToRoot, readElementAxisScale, readElementCssZoom, readUntransformedAnchorRect, attachLiquidGlassSheen };
 })();
 
 // --- src/core/domPatch.js ---
@@ -7724,6 +7749,15 @@ na.rect.width === nb.rect.width &&
 na.rect.height === nb.rect.height
 );
 }
+function sameLiveActivity(a, b) {
+return a === b || (
+a?.signature === b?.signature &&
+a?.startedAtMs === b?.startedAtMs &&
+a?.waitingApproval === b?.waitingApproval &&
+a?.stepProgress === b?.stepProgress &&
+a?.detail === b?.detail
+);
+}
 function isEquivalentTelemetry(prev, next) {
 if (!prev || !next) return false;
 if (prev === next) return true;
@@ -7874,12 +7908,7 @@ pAct?.totalTokens !== nAct?.totalTokens
 ) {
 return false;
 }
-if (
-pAct?.liveActivity?.signature !== nAct?.liveActivity?.signature ||
-pAct?.liveActivity?.startedAtMs !== nAct?.liveActivity?.startedAtMs
-) {
-return false;
-}
+if (!sameLiveActivity(pAct?.liveActivity, nAct?.liveActivity)) return false;
 if (pAct?.aggregated?.isRunning !== nAct?.aggregated?.isRunning) return false;
 if (
 pAct?.aggregated?.inputTokens !== nAct?.aggregated?.inputTokens ||
@@ -7889,12 +7918,7 @@ pAct?.aggregated?.totalTokens !== nAct?.aggregated?.totalTokens
 ) {
 return false;
 }
-if (
-pAct?.aggregated?.liveActivity?.signature !== nAct?.aggregated?.liveActivity?.signature ||
-pAct?.aggregated?.liveActivity?.startedAtMs !== nAct?.aggregated?.liveActivity?.startedAtMs
-) {
-return false;
-}
+if (!sameLiveActivity(pAct?.aggregated?.liveActivity, nAct?.aggregated?.liveActivity)) return false;
 if (pAct?.aggregated?.liveActivity?.agentId !== nAct?.aggregated?.liveActivity?.agentId) return false;
 if (pAct?.aggregated?.activeAgentId !== nAct?.aggregated?.activeAgentId) return false;
 if (pAct?.aggregated?.activeAgentBadge !== nAct?.aggregated?.activeAgentBadge) return false;
@@ -7954,7 +7978,7 @@ pa?.totalTokens !== na?.totalTokens ||
 pa?.latestPromptTokens !== na?.latestPromptTokens ||
 pa?.stepCount !== na?.stepCount ||
 pa?.isRunning !== na?.isRunning ||
-pa?.liveActivity?.signature !== na?.liveActivity?.signature ||
+!sameLiveActivity(pa?.liveActivity, na?.liveActivity) ||
 pa?.latestTokPerSec !== na?.latestTokPerSec ||
 pa?.lastKnownTokPerSec !== na?.lastKnownTokPerSec ||
 pa?.latestTtftSec !== na?.latestTtftSec ||
@@ -8252,14 +8276,16 @@ pr?.cascadeId !== nr?.cascadeId ||
 pr?.title !== nr?.title ||
 pr?.isCurrentSelected !== nr?.isCurrentSelected ||
 pr?.isMainRunning !== nr?.isMainRunning ||
+pr?.activityModelShort !== nr?.activityModelShort ||
+pr?.modelShort !== nr?.modelShort ||
+pr?.contextUsedPct !== nr?.contextUsedPct ||
 pr?.subagentCount !== nr?.subagentCount ||
 (pr?.swarmCount || 0) !== (nr?.swarmCount || 0) ||
 pr?.runningSubagentCount !== nr?.runningSubagentCount ||
 pr?.latestTokPerSec !== nr?.latestTokPerSec ||
 pr?.lastKnownTokPerSec !== nr?.lastKnownTokPerSec ||
 (pr?.runningSwarmCount || 0) !== (nr?.runningSwarmCount || 0) ||
-pr?.mainActivity?.signature !== nr?.mainActivity?.signature ||
-pr?.mainActivity?.startedAtMs !== nr?.mainActivity?.startedAtMs
+!sameLiveActivity(pr?.mainActivity, nr?.mainActivity)
 ) {
 return false;
 }
@@ -8270,12 +8296,12 @@ for (let j = 0; j < pSubs.length; j++) {
 if (
 pSubs[j]?.cascadeId !== nSubs[j]?.cascadeId ||
 pSubs[j]?.agentKind !== nSubs[j]?.agentKind ||
+pSubs[j]?.activityModelShort !== nSubs[j]?.activityModelShort ||
 (pSubs[j]?.swarmState || '') !== (nSubs[j]?.swarmState || '') ||
 pSubs[j]?.role !== nSubs[j]?.role ||
 pSubs[j]?.isRunning !== nSubs[j]?.isRunning ||
 pSubs[j]?.stepCount !== nSubs[j]?.stepCount ||
-pSubs[j]?.liveActivity?.signature !== nSubs[j]?.liveActivity?.signature ||
-pSubs[j]?.liveActivity?.startedAtMs !== nSubs[j]?.liveActivity?.startedAtMs
+!sameLiveActivity(pSubs[j]?.liveActivity, nSubs[j]?.liveActivity)
 ) {
 return false;
 }
@@ -10287,12 +10313,14 @@ className: `action-menu-trigger${props?.buttonClassName ? ` ${props.buttonClassN
 'aria-expanded': 'false',
 'aria-label': props?.ariaLabel || 'More actions',
 title: props?.ariaLabel || 'More actions',
+onkeydown: onMenuKeyDown,
 onclick: (e) => {
 e?.stopPropagation?.();
 if (isOpen) {
 close();
 } else {
 open();
+focusItem('Home');
 }
 },
 },
@@ -10301,6 +10329,7 @@ open();
 const menuEl = h('div', {
 className: `action-menu-popover${align === 'left' ? ' align-left' : ' align-right'}`,
 role: 'menu',
+onkeydown: onMenuKeyDown,
 hidden: true,
 });
 const rootEl = h(
@@ -10328,7 +10357,7 @@ title: item.title || '',
 disabled: Boolean(item.disabled),
 onclick: (e) => {
 e?.stopPropagation?.();
-close();
+closeAndFocus();
 if (!item.disabled && typeof item.onSelect === 'function') {
 item.onSelect();
 }
@@ -10383,6 +10412,36 @@ setRepositionListeners(false);
 patchClasses(rootEl, { 'is-open': false });
 patchAttr(triggerBtn, 'aria-expanded', 'false');
 patchAttr(menuEl, 'hidden', true);
+props.onClose?.();
+}
+function closeAndFocus() {
+if (!isOpen) return;
+close();
+triggerBtn.focus?.({ preventScroll: true });
+}
+function focusItem(key, target) {
+const enabled = Array.from(menuEl.children).filter(
+(btn) => !btn.hasAttribute('disabled') && !btn.hasAttribute('hidden')
+);
+if (!enabled.length) return;
+const current = enabled.indexOf(target);
+let index = 0;
+if (key === 'End') index = enabled.length - 1;
+if (key === 'ArrowDown') index = (current + 1) % enabled.length;
+if (key === 'ArrowUp') index = (Math.max(0, current) + enabled.length - 1) % enabled.length;
+enabled[index].focus?.();
+}
+function onMenuKeyDown(e) {
+if (e.key === 'Tab' && isOpen) {
+closeAndFocus();
+return;
+}
+if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+if (!isOpen && (e.key === 'Home' || e.key === 'End')) return;
+e.preventDefault?.();
+e.stopPropagation?.();
+open();
+focusItem(e.key, e.target);
 }
 function onDocPointerDown(e) {
 if (!isOpen) return;
@@ -10393,8 +10452,7 @@ function onDocKeyDown(e) {
 if (!isOpen) return;
 if (e?.key === 'Escape') {
 e.preventDefault?.();
-close();
-triggerBtn.focus?.();
+closeAndFocus();
 }
 }
 rebuildItems(currentItems);
@@ -10420,6 +10478,7 @@ getItemBtn: (key) => itemBtns.find((it) => it.key === key)?.btn || null,
 isOpen: () => isOpen,
 open,
 close,
+closeAndFocus,
 setItems: (nextItems) => {
 rebuildItems(nextItems);
 positionMenu();
@@ -15024,17 +15083,47 @@ return { MetricMatrixWidget };
 
 // --- src/components/widgets/ContextWindowWidget.js ---
 const { CTX_CHANNEL_DEFS, ContextWindowWidget } = (() => {
-const CTX_PILL_BASE_PAD_PX = 14;
-const CTX_CJK_CHAR_PX = 11;
-const CTX_ASCII_CHAR_PX = 6.1;
-const CTX_PILL_GAP_PX = 4;
-const CTX_DEFAULT_BAR_WIDTH_PX = 310;
-function estimateCtxPillWidth(text, withChevron = false) {
-let w = CTX_PILL_BASE_PAD_PX + (withChevron ? 14 : 0);
-for (const ch of String(text || '')) {
-w += ch.charCodeAt(0) > 255 ? CTX_CJK_CHAR_PX : CTX_ASCII_CHAR_PX;
+function createPill() {
+const labelSpan = h('span', { className: 'ctx-pill-label' });
+const chevronEl = createSvgIcon('chevron-down', { size: 11, className: 'ctx-toggle-chevron' });
+const btn = h('button', { type: 'button', className: 'ctx-agent-pill' }, [labelSpan, chevronEl]);
+return { el: btn, refs: { btn, labelSpan, chevronEl } };
 }
-return Math.ceil(w);
+function measurePills(group, items, moreLabel) {
+const probe = group.cloneNode(false);
+probe.style.cssText = 'position:absolute;visibility:hidden;width:max-content;flex-wrap:nowrap';
+const sample = (label, active, toggle) => {
+const { el, refs } = createPill();
+patchText(refs.labelSpan, label);
+patchAttr(refs.chevronEl, 'hidden', !toggle);
+patchClasses(el, { 'is-active': active, 'is-more-toggle': toggle });
+probe.append(el);
+return el;
+};
+const pills = items.map(item => sample(item.label, item.isActive, false));
+const toggles = [];
+for (let n = 1; n < items.length; n *= 10) toggles.push(sample(moreLabel(n), false, true));
+group.after(probe);
+const gap = parseFloat(getComputedStyle(probe).columnGap) || 0;
+const width = el => parseFloat(getComputedStyle(el).width) + gap;
+const sizes = { gap, pills: pills.map(width), toggles: toggles.map(width) };
+probe.remove();
+return sizes;
+}
+function fitPills(items, { pills, toggles, gap }, available) {
+let used = pills.reduce((sum, width) => sum + width, -gap);
+const fullWidth = used;
+const keep = items.slice();
+for (let i = items.length - 1; i >= 2; i--) {
+const hidden = items.length - keep.length;
+const reserve = hidden ? toggles[String(hidden).length - 1] : 0;
+if (used + reserve <= available) break;
+if (items[i].isActive) continue;
+used -= pills[i];
+keep.splice(i, 1);
+}
+if (items.length - keep.length === 1 && used + toggles[0] >= fullWidth) return items;
+return keep;
 }
 
 const CTX_CHANNEL_DEFS = [
@@ -15287,7 +15376,7 @@ if (interactiveInspector) {
 children.push(ctxInspectorBar);
 }
 children.push(ctxSegmentBar.el, ctxLegendGrid);
-const ctxPanel = h('section', { className: 'panel' }, children);
+const ctxPanel = h('section', { className: 'panel context-panel' }, children);
 let latestData = null;
 let ctxPillsExpanded = false;
 let ctxLegendExpanded = false;
@@ -15295,6 +15384,7 @@ let isCollapsingCtxPills = false;
 let ctxCollapseTimer = null;
 let lastCascadeId = '';
 let cachedBarWidth = 0;
+let pillSizes = null;
 function syncLegendVisibility() {
 patchAttr(ctxLegendGrid, 'hidden', !ctxLegendExpanded);
 if (ctxLegendToggleBtn) {
@@ -15333,14 +15423,8 @@ function update({ data } = {}) {
 latestData = data || null;
 const curLocale = getEffectiveLocale();
 patchText(titleTextEl, t('module.context'));
-let availRowWidth = CTX_DEFAULT_BAR_WIDTH_PX;
+const glass = interactiveInspector && usesLiquidGlass(data?.settings);
 if (interactiveInspector) {
-const measuredWidth =
-ctxInspectorBar.clientWidth || (ctxPanel.clientWidth ? ctxPanel.clientWidth - 24 : 0);
-if (measuredWidth > 160) {
-cachedBarWidth = measuredWidth;
-}
-availRowWidth = cachedBarWidth > 160 ? cachedBarWidth : CTX_DEFAULT_BAR_WIDTH_PX;
 const currentCascadeId = data?.activeConversation?.cascadeId || '';
 if (currentCascadeId !== lastCascadeId) {
 if (lastCascadeId) {
@@ -15391,15 +15475,15 @@ agentOrdinal: Number(aggregated?.activeAgentOrdinal || 0),
 isMain: !aggregated?.activeAgentId || aggregated.activeAgentId === 'main',
 badgeText: aggregated?.activeAgentBadge,
 });
-const pillItems = [
-{
+const follow = {
 key: 'auto',
-label: t('ctx.followActive', { badge: activeBadgeText }),
-title: t('ctx.followActiveTitle'),
+label: glass ? t('ctx.followShort') : t('ctx.followActive', { badge: activeBadgeText }),
+title: glass
+? `${t('ctx.followActive', { badge: activeBadgeText })} · ${t('ctx.followActiveTitle')}`
+: t('ctx.followActiveTitle'),
 isActive: effectiveCtxScope === 'auto',
 mode: 'ctx-only',
-},
-];
+};
 const allAgentPills = agents.map((ag) => {
 const agPct = ag.context?.usedPct ?? 0;
 const agModelDisplay = resolveModelDisplayInfo(ag, data.settings, {
@@ -15414,84 +15498,48 @@ isActive: effectiveCtxScope === ag.agentId,
 mode: 'ctx-only',
 };
 });
-const firstPillWidth =
-pillItems.length > 0 ? estimateCtxPillWidth(pillItems[0].label) : 0;
-const totalAllWidth = allAgentPills.reduce(
-(sum, p) => sum + CTX_PILL_GAP_PX + estimateCtxPillWidth(p.label),
-firstPillWidth
-);
-const needsCollapse = totalAllWidth > availRowWidth && allAgentPills.length > 2;
-if (needsCollapse && !ctxPillsExpanded) {
-const toggleSample = t('ctx.expandMore', { count: allAgentPills.length });
-const toggleReservePx = CTX_PILL_GAP_PX + estimateCtxPillWidth(toggleSample, true);
-let usedW = firstPillWidth;
-let fitCount = 0;
-for (let i = 0; i < allAgentPills.length; i += 1) {
-const pw = CTX_PILL_GAP_PX + estimateCtxPillWidth(allAgentPills[i].label);
-if (fitCount >= 1 && usedW + pw + toggleReservePx > availRowWidth) {
-break;
-}
-usedW += pw;
-fitCount += 1;
-}
-const maxKeep = Math.max(1, allAgentPills.length - 2);
-const maxCollapsedCount = Math.max(1, Math.min(maxKeep, fitCount));
-const visibleAgentPills = allAgentPills.slice(0, maxCollapsedCount);
-const activeHiddenPill = allAgentPills
-.slice(maxCollapsedCount)
-.find((p) => p.isActive);
-if (activeHiddenPill) {
-if (visibleAgentPills.length >= 2) {
-visibleAgentPills[visibleAgentPills.length - 1] = activeHiddenPill;
+const moreLabel = count => glass ? `+${count}` : t('ctx.expandMore', { count });
+const all = [follow, ...allAgentPills];
+const width = ctxInspectorBar.clientWidth;
+cachedBarWidth = width;
+let visible = all;
+if (!width || !ctxPillGroup.cloneNode) {
+visible = all.filter((item, index) => index < 3 || item.isActive);
 } else {
-visibleAgentPills.push(activeHiddenPill);
+const signature = [glass, isModernUiActiveForElement(ctxPanel), curLocale, data.settings?.fontScale,
+...all.map(item => `${item.isActive}:${item.label}`)].join('|');
+if (pillSizes?.signature !== signature) {
+pillSizes = { signature, ...measurePills(ctxPillGroup, all, moreLabel) };
 }
+visible = fitPills(all, pillSizes, width - 0.5);
 }
-const hiddenCount = allAgentPills.length - visibleAgentPills.length;
-pillItems.push(...visibleAgentPills, {
+const hiddenCount = all.length - visible.length;
+const expanded = hiddenCount > 0 && ctxPillsExpanded;
+patchClasses(ctxPillGroup, { 'is-expanded': expanded });
+const rows = expanded ? all : visible;
+if (hiddenCount) {
+rows.push({
 key: '__toggle_more__',
-label: t('ctx.expandMore', { count: hiddenCount }),
-title: t('ctx.expandMoreTitle', { count: allAgentPills.length - 1 }),
+label: expanded ? t('ctx.collapse') : moreLabel(hiddenCount),
+title: expanded ? t('ctx.collapseTitle') : t('ctx.expandMoreTitle', { count: hiddenCount }),
 isActive: false,
 isMoreToggle: true,
-isExpanded: false,
-mode: 'toggle-expand',
-});
-} else {
-pillItems.push(...allAgentPills);
-if (needsCollapse) {
-pillItems.push({
-key: '__toggle_more__',
-label: t('ctx.collapse'),
-title: t('ctx.collapseTitle'),
-isActive: false,
-isMoreToggle: true,
-isExpanded: true,
+isExpanded: expanded,
 mode: 'toggle-expand',
 });
 }
-}
-patchKeyedList(ctxPillGroup, pillItems, {
+patchKeyedList(ctxPillGroup, rows, {
 keyFn: (item) => item.key,
 sigFn: (item) =>
 `${item.key}:${item.label}:${item.isActive}:${item.isMoreToggle}:${Boolean(item.isExpanded)}:${item.mode}:${item.title}`,
-createRow: () => {
-const labelSpan = h('span', { className: 'ctx-pill-label' });
-const chevronEl = createSvgIcon('chevron-down', {
-size: 11,
-className: 'ctx-toggle-chevron',
-});
-patchAttr(chevronEl, 'hidden', true);
-const btn = h('button', { type: 'button', className: 'ctx-agent-pill' }, [
-labelSpan,
-chevronEl,
-]);
-return { el: btn, refs: { btn, labelSpan, chevronEl } };
-},
+createRow: createPill,
 updateRow: (refs, item) => {
 patchText(refs.labelSpan, item.label);
 patchAttr(refs.chevronEl, 'hidden', !item.isMoreToggle);
 patchAttr(refs.btn, 'title', item.title);
+patchAttr(refs.btn, 'aria-label', item.isMoreToggle ? item.title : null);
+patchAttr(refs.btn, 'aria-expanded', item.isMoreToggle ? String(item.isExpanded) : null);
+patchAttr(refs.btn, 'aria-pressed', item.isMoreToggle ? null : String(item.isActive));
 patchAttr(refs.btn, 'data-pill-key', item.key);
 patchClasses(refs.btn, {
 'is-active': item.isActive,
@@ -15604,7 +15652,8 @@ ctxPctEl,
 ctxToneCls ? `ctx-summary-pct text-mono ${ctxToneCls}` : 'ctx-summary-pct text-mono'
 );
 patchText(ctxPctEl, data ? `${usedPct}%` : '—');
-patchText(ctxRatioEl, data ? `(${formatTokens(totalTokens)} / ${formatTokens(limitTokens)})` : '');
+const ratio = `${formatTokens(totalTokens)} / ${formatTokens(limitTokens)}`;
+patchText(ctxRatioEl, !data ? '' : glass ? ratio : `(${ratio})`);
 const isRunning = Boolean(aggregated?.isRunning || active.isRunning);
 ctxSegmentBar.setProps({
 context: { ...ctx, limitTokens, usedPct },
@@ -15660,7 +15709,7 @@ ro = new ResizeObserver(() => {
 if (!isVisibleFn()) return;
 const nextW =
 ctxInspectorBar.clientWidth || (ctxPanel.clientWidth ? ctxPanel.clientWidth - 24 : 0);
-if (nextW > 160 && Math.abs(nextW - cachedBarWidth) >= 6) {
+if (nextW > 0 && nextW !== cachedBarWidth) {
 cachedBarWidth = nextW;
 if (latestData?.activeConversation?.hasSubagents) {
 update({ data: latestData });
@@ -15685,6 +15734,13 @@ return { CTX_CHANNEL_DEFS, ContextWindowWidget };
 
 // --- src/components/widgets/LiveActivityWidget.js ---
 const { buildFallbackRunningConversations, LiveActivityWidget } = (() => {
+function activityModelName(unit) {
+const name = unit.activityModelShort ?? unit.modelShort;
+return name && name !== '—' && name !== '模型未知' ? name : '';
+}
+function activitySignature(activity) {
+return [activity?.signature, activity?.startedAtMs, activity?.waitingApproval, activity?.stepProgress, activity?.detail].join(':');
+}
 function buildFallbackRunningConversations(
 data,
 { agents = [], aggregated = null, latestTokPerSec = undefined, contextUsedPct = undefined } = {}
@@ -15705,6 +15761,8 @@ title: activeConv.title || t('live.currentSession'),
 isCurrentSelected: true,
 isMainRunning: Boolean(activeConv.isRunning),
 isRunning: true,
+activityModelShort: agents.find((agent) => agent.isMain)?.activeModelShort ??
+(childAgents.length ? '' : activeConv.activeModelShort),
 mainActivity: activeConv.liveActivity || aggregated?.liveActivity || null,
 subagentCount: childAgents.length,
 swarmCount: swarmChildren.length,
@@ -15732,6 +15790,7 @@ role:
 s.role ||
 `${isSwarmW ? t('fmt.swarmAgent') : t('fmt.subAgent')} #${s.agentOrdinal || idx + 1}`,
 isRunning: Boolean(s.isRunning),
+activityModelShort: s.activeModelShort,
 stepCount: Number(s.stepCount || 0),
 lastModifiedMs: s.lastModifiedMs || 0,
 liveActivity: s.liveActivity || {
@@ -15852,6 +15911,11 @@ return Number.isFinite(val) ? val : fallback;
 return fallback;
 }
 }
+function syncSubToggle(btn, expanded) {
+patchClasses(btn, { 'is-expanded': expanded });
+patchAttr(btn, 'aria-expanded', String(expanded));
+patchAttr(btn, 'title', expanded ? t('live.subCollapseTitle') : t('live.subExpandTitle'));
+}
 function clearSubExpandAnim(refs) {
 if (!refs) return;
 if (refs.subAnimTimer) {
@@ -15871,11 +15935,15 @@ host.style.overflow = '';
 host.style.transition = '';
 }
 }
-function createLiveTaskCard() {
+function createActivityDot() {
 const dotIcon = createSvgIcon('dot', { size: 11 });
 patchClasses(dotIcon, { 'is-pulsing': true });
-const dotWrap = h('span', { className: 'live-activity-dot' }, [dotIcon]);
-const titleEl = h('strong', {
+return h('span', { className: 'live-activity-dot' }, [dotIcon]);
+}
+function createLiveTaskCard(glass) {
+const dotWrap = createActivityDot();
+const titleEl = h(glass ? 'button' : 'strong', {
+...(glass ? { type: 'button' } : {}),
 className: 'live-task-title',
 text: t('live.currentSession'),
 });
@@ -15908,25 +15976,21 @@ type: 'button',
 className: 'live-sub-toggle',
 hidden: true,
 },
-[subToggleLabel, subToggleChevron]
+[glass ? createSvgIcon('branch', { size: 12 }) : null, subToggleLabel, subToggleChevron]
 );
 const elapsedEl = h('span', {
 className: 'live-activity-elapsed text-mono',
 text: '0s',
 });
-const headerEl = h('div', { className: 'live-task-header' }, [
+const headerEl = glass ? null : h('div', { className: 'live-task-header' }, [
 h('div', { className: 'live-task-title-wrap' }, [
-dotWrap,
-titleEl,
-...(hereTagEl ? [hereTagEl] : []),
+dotWrap, titleEl, ...(hereTagEl ? [hereTagEl] : []),
 ]),
 h('div', { className: 'live-task-header-right' }, [
-...(metricsEl ? [metricsEl] : []),
-subToggleBtn,
-elapsedEl,
+...(metricsEl ? [metricsEl] : []), subToggleBtn, elapsedEl,
 ]),
 ]);
-const mainBadge = h('span', {
+const mainBadge = glass ? null : h('span', {
 className: 'agent-badge badge-main',
 hidden: true,
 text: t('fmt.mainBadge'),
@@ -15935,32 +15999,32 @@ const mainPhase = h('strong', {
 className: 'live-activity-phase',
 text: t('live.thinking'),
 });
-const mainProgress = h('span', {
+const mainProgress = glass ? null : h('span', {
 className: 'live-activity-progress text-mono',
 hidden: true,
 text: '',
 });
-const mainSep = h('span', { className: 'live-activity-sep', hidden: true, text: '·' });
+const mainSep = glass ? null : h('span', { className: 'live-activity-sep', hidden: true, text: '·' });
 const mainDetail = h('span', {
 className: 'live-activity-detail',
 hidden: true,
-text: '',
 });
-const mainRowEl = h('div', { className: 'live-task-main-row' }, [
-mainBadge,
-mainPhase,
-mainProgress,
-mainSep,
-mainDetail,
-]);
+const mainRowEl = h('div', { className: 'live-task-main-row' }, glass
+? [
+dotWrap,
+h('div', { className: 'live-task-title-wrap' }, [titleEl, subToggleBtn, hereTagEl]),
+h('div', { className: 'live-task-meta' }, [mainPhase, metricsEl, mainDetail]),
+elapsedEl,
+]
+: [mainBadge, mainPhase, mainProgress, mainSep, mainDetail]);
 const subListEl = h('div', { className: 'live-sub-list', hidden: true });
 const subScroll = CustomScrollbar({
 contentEl: subListEl,
 className: 'live-sub-scroll-host',
 });
 patchAttr(subScroll.el, 'hidden', true);
-const cardEl = h('div', { className: 'live-task-card' }, [
-headerEl,
+const cardEl = h('div', { className: glass ? 'live-task-card is-tabular' : 'live-task-card' }, [
+...(headerEl ? [headerEl] : []),
 mainRowEl,
 subScroll.el,
 ]);
@@ -15968,7 +16032,7 @@ return {
 el: cardEl,
 refs: {
 cardEl,
-dotIcon,
+mainRowEl,
 titleEl,
 hereTagEl,
 metricsEl,
@@ -15988,7 +16052,7 @@ isCollapsingSubs: false,
 },
 };
 }
-function createLiveSubRow() {
+function createLiveSubRow(glass) {
 const subBadge = h('span', {
 className: 'agent-badge badge-sub-1',
 text: t('fmt.subBadge', { index: 1 }),
@@ -15996,8 +16060,12 @@ text: t('fmt.subBadge', { index: 1 }),
 const subRole = h('span', { className: 'live-sub-role', text: t('fmt.subAgent') });
 const subSummary = h('span', { className: 'live-sub-summary', text: '' });
 const subElapsed = h('span', { className: 'live-sub-elapsed text-mono', text: '0s' });
+const subModel = glass ? h('span', { className: 'live-sub-model' }) : null;
 const rowEl = h('div', { className: 'live-sub-row' }, [
-h('div', { className: 'live-sub-left' }, [subBadge, subRole, subSummary]),
+h('div', { className: 'live-sub-left' }, glass
+? [subBadge, h('div', { className: 'live-info' }, [subRole, subModel])]
+: [subBadge, subRole, subSummary]),
+...(glass ? [h('span', { className: 'live-status' }, [createActivityDot(), subSummary])] : []),
 subElapsed,
 ]);
 return {
@@ -16008,6 +16076,7 @@ subBadge,
 subRole,
 subSummary,
 subElapsed,
+subModel,
 },
 };
 }
@@ -16047,6 +16116,17 @@ pauseTicker();
 return;
 }
 const locale = getEffectiveLocale();
+const glass = interactive && !preview && usesLiquidGlass(
+data?.settings ?? telemetryStore.getState().telemetry?.settings
+);
+patchClasses(liveActivityBar, { panel: glass && !showSessionExtras, 'is-merged': glass });
+const models = new Map();
+if (glass) {
+for (const item of rawRunningList) {
+models.set(item, activityModelName(item));
+for (const sub of item.subagents || []) models.set(sub, activityModelName(sub));
+}
+}
 const hostRouteLower = showSessionExtras
 ? String(hostRouteConversationId || extractHostRouteCascadeId() || '').toLowerCase()
 : '';
@@ -16064,7 +16144,7 @@ activeTimerKeys.add(`sub:${sub.cascadeId}`);
 }
 }
 patchKeyedList(liveActivityBar, rawRunningList, {
-keyFn: (item) => item.cascadeId,
+keyFn: (item) => `${glass}:${item.cascadeId}`,
 sigFn: (item) => {
 const isExp = resolveIsExpanded(item);
 const isHere =
@@ -16077,14 +16157,22 @@ Boolean(hostRouteLower) &&
 const subSig = (item.subagents || [])
 .map(
 (s) =>
-`${s.cascadeId}:${s.isRunning}:${s.swarmState || ''}:${s.stepCount}:${s.liveActivity?.signature || ''}:${s.liveActivity?.startedAtMs || 0}`
+`${s.cascadeId}:${s.index}:${s.agentKind}:${s.agentOrdinal}:${s.role}:${s.isRunning}:${s.swarmState || ''}:${glass ? models.get(s) : s.stepCount}:${activitySignature(s.liveActivity)}`
 )
 .join('|');
-return `${locale}:${item.cascadeId}:${item.title}:${isHere}:${item.isMainRunning}:${item.subagentCount}:${item.swarmCount || 0}:${item.runningSubagentCount}:${isExp}:${item.latestTokPerSec ?? ''}:${item.lastKnownTokPerSec ?? ''}:${item.contextUsedPct ?? ''}:${item.mainActivity?.signature || ''}:${item.mainActivity?.startedAtMs || 0}:${subSig}`;
+return [
+locale, models.get(item), item.cascadeId, item.title, isHere, item.isMainRunning,
+glass ? null : item.stepCount, item.subagentCount, item.swarmCount, item.runningSubagentCount,
+isExp, item.latestTokPerSec, item.lastKnownTokPerSec, item.contextUsedPct,
+activitySignature(item.mainActivity), subSig,
+].join(':');
 },
-createRow: createLiveTaskCard,
+createRow: () => createLiveTaskCard(glass),
 updateRow: (refs, item) => {
-const act = item.mainActivity || {
+const act = item.mainActivity || (glass && item.isMainRunning === false && item.runningSubagentCount > 0 ? {
+phase: 'waiting', actionKey: 'waiting_subagent', signature: 'waiting_subagent',
+startedAtMs: item.subagents?.find((a) => a.isRunning)?.liveActivity?.startedAtMs,
+} : null) || {
 phase: 'thinking',
 actionKey: 'thinking',
 label: t('live.thinking'),
@@ -16099,7 +16187,6 @@ patchClasses(refs.cardEl, {
 'is-waiting': isWaiting,
 'is-compacting': isCompacting,
 });
-patchClasses(refs.dotIcon, { 'is-pulsing': true });
 const convTitle = item.title || item.cascadeId?.slice(0, 8) || t('live.currentSession');
 patchText(refs.titleEl, convTitle);
 if (interactive && !preview) {
@@ -16120,6 +16207,7 @@ void selectConversation(item.cascadeId);
 }
 };
 }
+let metricsStr = '';
 if (showSessionExtras && refs.hereTagEl && refs.metricsEl) {
 const isHere =
 Boolean(hostRouteLower) &&
@@ -16144,7 +16232,7 @@ metricParts.push(
 if (item.contextUsedPct != null && Number.isFinite(Number(item.contextUsedPct))) {
 metricParts.push(`${Math.round(Number(item.contextUsedPct))}%`);
 }
-const metricsStr = metricParts.join(' · ');
+metricsStr = metricParts.join(' · ');
 patchAttr(refs.metricsEl, 'hidden', !metricsStr);
 if (metricsStr) {
 patchText(refs.metricsEl, metricsStr);
@@ -16158,8 +16246,10 @@ item.swarmCount ??
 const isPureSwarm = subCount > 0 && swarmCount === subCount;
 const runSubCount = Number(item.runningSubagentCount || 0);
 const isExpanded = resolveIsExpanded(item);
+if (refs.mainBadge) {
 patchText(refs.mainBadge, t('fmt.mainBadge'));
 patchAttr(refs.mainBadge, 'hidden', subCount === 0);
+}
 patchAttr(refs.subToggleBtn, 'hidden', subCount === 0);
 if (subCount > 0) {
 const toggleText =
@@ -16168,17 +16258,14 @@ runSubCount > 0
 run: runSubCount,
 total: subCount,
 })
-: t(isPureSwarm ? 'live.swarmToggleIdle' : 'live.subToggleIdle', {
+: t(isPureSwarm ? 'live.swarmToggleIdle' : glass ? 'live.childCount' : 'live.subToggleIdle', {
 total: subCount,
 });
-patchText(refs.subToggleLabel, toggleText);
-patchClasses(refs.subToggleBtn, { 'is-expanded': isExpanded });
+const countLabel = runSubCount > 0 ? `${runSubCount}/${subCount}` : String(subCount);
+patchText(refs.subToggleLabel, glass ? countLabel : toggleText);
+patchAttr(refs.subToggleBtn, 'aria-label', toggleText);
+syncSubToggle(refs.subToggleBtn, isExpanded);
 if (interactive) {
-patchAttr(
-refs.subToggleBtn,
-'title',
-isExpanded ? t('live.subCollapseTitle') : t('live.subExpandTitle')
-);
 refs.subToggleBtn.onclick = (e) => {
 e.stopPropagation();
 const nextExpanded = !resolveIsExpanded(item);
@@ -16192,6 +16279,7 @@ const collapsedMarginTop = -Math.max(0, Math.round(parentGap));
 const wasMidAnim = Boolean(refs.subAnimTimer);
 clearSubExpandAnim(refs);
 manualSubExpandMap.set(item.cascadeId, nextExpanded);
+syncSubToggle(refs.subToggleBtn, nextExpanded);
 const modern = isModernUiActiveForElement(refs.cardEl);
 if (!modern) {
 if (latestUpdateArgs) update(latestUpdateArgs);
@@ -16239,8 +16327,6 @@ refs.subAnimTimer = setTimeout(finishExpand, 260);
 onLayoutChange?.();
 }
 } else {
-patchClasses(refs.subToggleBtn, { 'is-expanded': false });
-patchAttr(refs.subToggleBtn, 'title', t('live.subExpandTitle'));
 if (curH > 0) {
 refs.isCollapsingSubs = true;
 patchClasses(host, { 'is-sub-animating': true });
@@ -16283,7 +16369,7 @@ onLayoutChange?.();
 clearSubExpandAnim(refs);
 }
 const mainLabel = formatLiveActivityLabel(act, 'live.thinking');
-const detailStr = formatLiveActivityDetail(act);
+const detailStr = glass ? models.get(item) : formatLiveActivityDetail(act);
 const mainTimerKey = `main:${item.cascadeId}`;
 activeTimerKeys.add(mainTimerKey);
 bindLiveElapsedTimer(
@@ -16292,16 +16378,29 @@ mainTimerKey,
 act.startedAtMs,
 refs.elapsedEl
 );
-patchText(refs.mainPhase, mainLabel);
-const progText = act.stepProgress ? `[${act.stepProgress}]` : '';
-patchAttr(refs.mainProgress, 'hidden', !progText);
-if (progText) {
-patchText(refs.mainProgress, progText);
+patchText(refs.mainPhase, glass && act.waitingApproval ? t('live.approval') : mainLabel);
+if (glass) {
+const routine = ['running', 'thinking', 'responding'].includes(act.actionKey);
+patchAttr(refs.mainPhase, 'hidden', !act.waitingApproval && routine);
 }
-patchAttr(refs.mainSep, 'hidden', !detailStr);
+const progText = act.stepProgress ? `[${act.stepProgress}]` : '';
+if (refs.mainProgress) {
+patchAttr(refs.mainProgress, 'hidden', !progText);
+if (progText) patchText(refs.mainProgress, progText);
+}
+if (glass) {
+patchClasses(refs.mainRowEl, {
+'is-awaiting': !!act.waitingApproval,
+'is-waiting-children': act.actionKey === 'waiting_subagent',
+});
+patchAttr(refs.mainRowEl, 'title',
+[convTitle, detailStr, mainLabel, progText, formatLiveActivityDetail(act), metricsStr].filter(Boolean).join(' · '));
+}
+if (refs.mainSep) patchAttr(refs.mainSep, 'hidden', !detailStr);
 patchAttr(refs.mainDetail, 'hidden', !detailStr);
 patchText(refs.mainDetail, detailStr);
-if (interactive && !showSessionExtras) {
+if (glass) patchAttr(refs.mainDetail, 'title', detailStr || null);
+if (interactive && !showSessionExtras && !glass) {
 const fullTooltip = `[${convTitle}] ${t('fmt.mainAgent')} · ${mainLabel}${progText ? ` ${progText}` : ''}${detailStr ? ` · ${detailStr}` : ''}`;
 patchAttr(refs.cardEl, 'title', fullTooltip);
 }
@@ -16332,8 +16431,8 @@ Number(a?.index || 0) - Number(b?.index || 0)
 patchKeyedList(refs.subListEl, subItems, {
 keyFn: (sub) => sub.cascadeId,
 sigFn: (sub) =>
-`${locale}:${sub.cascadeId}:${sub.agentKind || ''}:${sub.swarmState || ''}:${sub.role}:${sub.isRunning}:${sub.stepCount}:${sub.liveActivity?.signature || ''}:${sub.isRunning ? activityTimersMap.has(`sub:${sub.cascadeId}`) : true}`,
-createRow: createLiveSubRow,
+`${locale}:${sub.cascadeId}:${sub.index}:${sub.agentKind || ''}:${sub.swarmState || ''}:${sub.role}:${sub.isRunning}:${glass ? models.get(sub) : sub.stepCount}:${detailStr}:${activitySignature(sub.liveActivity)}:${sub.isRunning ? activityTimersMap.has(`sub:${sub.cascadeId}`) : true}`,
+createRow: () => createLiveSubRow(glass),
 updateRow: (subRefs, sub) => {
 const subAct = sub.liveActivity || {
 phase: sub.isRunning ? 'thinking' : 'done',
@@ -16353,6 +16452,7 @@ patchClasses(subRefs.rowEl, {
 'is-done': !sub.isRunning && !isWaitingSub,
 'is-waiting-sub': isWaitingSub,
 'is-killed-sub': isKilledSub,
+'is-awaiting': glass && !!subAct.waitingApproval,
 });
 const badgeCls = getAgentBadgeClass(sub.index || 1, false);
 const subBadgeText = formatAgentBadgeText({
@@ -16381,8 +16481,18 @@ const idleFallbackKey = isKilledSub
 const subLabel = sub.isRunning
 ? formatLiveActivityLabel(subAct, 'live.running')
 : formatLiveActivityLabel(subAct, idleFallbackKey);
-const subDetail = formatLiveActivityDetail(subAct);
 const subProg = subAct.stepProgress ? ` [${subAct.stepProgress}]` : '';
+if (glass) {
+const model = models.get(sub);
+const display = model && model !== detailStr && model !== roleText ? model : '';
+patchAttr(subRefs.subModel, 'hidden', !display);
+patchText(subRefs.subModel, display);
+patchText(subRefs.subSummary, subAct.waitingApproval ? t('live.approval') : subLabel);
+patchAttr(subRefs.subElapsed, 'hidden', !sub.isRunning);
+patchAttr(subRefs.rowEl, 'title',
+[subBadgeText, roleText, model, subLabel + subProg, formatLiveActivityDetail(subAct)].filter(Boolean).join(' · '));
+} else {
+const subDetail = formatLiveActivityDetail(subAct);
 const summaryStr = showSessionExtras
 ? sub.isRunning
 ? `${subLabel}${subProg}${subDetail ? ` · ${subDetail}` : ''}`
@@ -16401,21 +16511,21 @@ subRefs.rowEl,
 `[${subBadgeText}] ${roleText}${summaryStr ? ` ${summaryStr}` : ''}`
 );
 }
+}
 if (sub.isRunning) {
 const subTimerKey = `sub:${sub.cascadeId}`;
 activeTimerKeys.add(subTimerKey);
 bindLiveElapsedTimer(
 subTimerKey,
 `${sub.cascadeId}:${subAct.signature || subLabel}`,
-subAct.startedAtMs || sub.lastModifiedMs,
+subAct.startedAtMs || sub.startedAtMs || sub.lastModifiedMs,
 subRefs.subElapsed
 );
 } else {
 activityTimersMap.delete(`sub:${sub.cascadeId}`);
-patchText(
-subRefs.subElapsed,
-t('header.convMetaSteps', { count: sub.stepCount || 0 })
-);
+if (!glass) {
+patchText(subRefs.subElapsed, t('header.convMetaSteps', { count: sub.stepCount || 0 }));
+}
 }
 },
 });
@@ -16808,6 +16918,13 @@ const raw = `${st.activeModelShort ?? st.modelShort ?? ''} ${st.activeModelLabel
 return /·(?:压缩|compact)(?=\s|$)|\[自动压缩\]/iu.test(raw);
 }
 const STEP_COLUMN_REGISTRY = Object.freeze({
+agent: {
+key: 'agent',
+thLabel: () => t('stepCol.agent.th'),
+sigPart: (st) => [st.agentKind, st.agentOrdinal, st.agentIndex, st.agentRole, st.agentCustomRole].join(':'),
+createCell: () => ({ td: h('td'), refs: {} }),
+updateCell() {},
+},
 step: {
 key: 'step',
 thLabel: () => t('stepCol.step.th'),
@@ -19298,6 +19415,7 @@ isSizer: false,
 isSpacer: false,
 st,
 logicalIdx: idx,
+agentStart: st.isSubagent && tableSteps[idx - 1]?.agentId !== st.agentId,
 isStripeEven: (idx & 1) === 1,
 hasReason: Boolean(hasReasonFlags && hasReasonFlags[idx]),
 rowKey: getStepSelectionKey(st, cascadeId),
@@ -19337,7 +19455,7 @@ const badgeSig = showAgentBadge
 const stripeSig = isVirtualized ? (item.isStripeEven ? 'E' : 'O') : 'N';
 const anomalySig = st.anomalySig || '';
 const compactSig = isCompactionStepItem(st) ? 'C' : '';
-return `${locale}:${colOrderSig}:${stripeSig}:${badgeSig}:${anomalySig}:${compactSig}:${railActive}:${item.hasTurn}:${item.hasUp}:${item.hasDown}:${item.isStart}:${item.isLatest}:${item.prompt}:${parts}`;
+return `${locale}:${colOrderSig}:${stripeSig}:${badgeSig}:${item.agentStart}:${anomalySig}:${compactSig}:${railActive}:${item.hasTurn}:${item.hasUp}:${item.hasDown}:${item.isStart}:${item.isLatest}:${item.prompt}:${parts}`;
 },
 createRow: (item) => {
 if (item.isSizer) {
@@ -19429,7 +19547,7 @@ const firstColKey = colKeys[0];
 const firstInner = firstColKey ? refs.cellMap.get(firstColKey)?.innerEl || null : null;
 const showSizerBadge = Boolean(showAgentBadge && firstInner && spec.badgeText);
 if (showSizerBadge && !refs.agentBadgeEl) {
-refs.agentBadgeEl = h('span', { className: 'agent-badge', style: 'margin-right: 4px;' });
+refs.agentBadgeEl = h('span', { className: 'agent-badge' });
 }
 if (firstInner && refs.agentBadgeEl) {
 if (refs.agentBadgeEl.parentNode !== firstInner || firstInner.firstChild !== refs.agentBadgeEl) {
@@ -19451,7 +19569,10 @@ refs.td.style.height = `${item.height}px`;
 return;
 }
 const { st, hasTurn, hasUp, hasDown, isStart, isLatest, prompt } = item;
-patchClasses(tr, { 'is-stripe-even': Boolean(isVirtualized && item.isStripeEven) });
+patchClasses(tr, {
+'is-stripe-even': Boolean(isVirtualized && item.isStripeEven),
+'is-agent-start': Boolean(item.agentStart),
+});
 if (tr.dataset) {
 tr.dataset.hasReason = item.hasReason ? '1' : '0';
 }
@@ -19503,7 +19624,9 @@ if (showRowRail && !refs.railEl) {
 refs.railEl = h('span', { className: 'turn-rail', 'aria-hidden': 'true' });
 }
 if (showAgentBadge && firstTd && !refs.agentBadgeEl) {
-refs.agentBadgeEl = h('span', { className: 'agent-badge', style: 'margin-right: 4px;' });
+refs.agentBadgeEl = interactiveBadges && onSelectAgentScopes
+? h('button', { type: 'button', className: 'agent-badge' })
+: h('span', { className: 'agent-badge' });
 }
 if (firstTd) {
 if (refs.railEl && (refs.railEl.parentNode !== firstTd || firstTd.firstChild !== refs.railEl)) {
@@ -19524,18 +19647,7 @@ if (showAgentBadge && firstTd) {
 const badgeCls = getAgentBadgeClass(st.agentIndex || 0, !st.isSubagent);
 const clickableCls = interactiveBadges && onSelectAgentScopes ? ' is-clickable' : '';
 patchAttr(refs.agentBadgeEl, 'class', `agent-badge${clickableCls} ${badgeCls}`);
-const badgeText = formatAgentBadgeText({
-agentKind:
-st.agentKind ||
-(!st.isSubagent ? 'main' : st.isSideQuestion ? 'side_question' : 'subagent'),
-agentOrdinal:
-st.agentOrdinal || (st.isSideQuestion ? st.sideIndex || 0 : st.agentIndex || 0),
-isMain: !st.isSubagent,
-isSideQuestion: Boolean(st.isSideQuestion),
-sideIndex: st.sideIndex || 0,
-index: st.agentIndex || 0,
-badgeText: st.agentBadge,
-});
+const badgeText = resolveBadgeTextForStep(st);
 patchText(refs.agentBadgeEl, badgeText);
 if (interactiveBadges && onSelectAgentScopes) {
 const targetScope = st.agentId || 'main';
@@ -19840,7 +19952,7 @@ winRef.addEventListener('resize', onWinZoomResize, { passive: true });
 function renderStepTable(
 tableSteps,
 cascadeId,
-colKeys,
+metricKeys,
 locale,
 {
 effectiveScopes = ['all'],
@@ -19848,6 +19960,7 @@ hasSubagents = false,
 isMergedMultiAgents = false,
 showStepTurnRail = false,
 showStepAgentBadge = true,
+separateAgentColumn = false,
 showStepSpeedColor = false,
 stepTokenComboFormat = undefined,
 displaySettings = {},
@@ -19917,6 +20030,9 @@ lastAbsorbedAllSteps = allConversationSteps;
 absorbStepsIntoBaseline(allConversationSteps, normCascadeId);
 lastAbsorbedAllSteps = allConversationSteps;
 }
+const showAgentBadge = Boolean(hasSubagents && showStepAgentBadge);
+const agentColumn = showAgentBadge && separateAgentColumn;
+const colKeys = agentColumn ? ['agent', ...metricKeys] : metricKeys;
 const colOrderSig = colKeys.join(',');
 const normTokenFmt = normalizeClientStepTokenComboFormat(stepTokenComboFormat);
 const normSortKey = String(sortKey || '');
@@ -19950,7 +20066,6 @@ stepTokenComboFormat: normTokenFmt,
 sortKey: normSortKey,
 sortDir: normSortDir,
 });
-const showAgentBadge = Boolean(hasSubagents && showStepAgentBadge);
 const cellCtx = {
 hasSubagents,
 showAgentBadge,
@@ -19980,6 +20095,7 @@ const isVirtualized = !standalone && tableSteps.length > VIRTUAL_ROW_THRESHOLD;
 patchClasses(stepsTableEl, {
 'has-turn-rail': railActive,
 'has-agent-badge': showAgentBadge,
+'has-agent-column': agentColumn,
 'is-virtualized': isVirtualized,
 });
 let hasReasonFlags = null;
@@ -20587,6 +20703,8 @@ uiStore.setState({ selectedAgentScope: 'all', ctxInspectorAgentId: 'auto' });
 void selectConversation(nextConvId);
 },
 });
+const followPrefix = h('span', { className: 'session-follow-prefix', hidden: true });
+convSelect.refs.triggerBtn.insertBefore(followPrefix, convSelect.refs.triggerLabel);
 const updateBtnIcon = createSvgIcon('arrow-down', { size: 11 });
 const updateBtnText = h('span', { text: t('header.hasUpdate') });
 let isHeaderUpdating = false;
@@ -20767,6 +20885,10 @@ title: hostDisplayTitle,
 ? t('header.latestNamed', { title: compactInlineUuids(convs[0].title) })
 : t('header.followLatest');
 const lockedId = telSt.selectedConversationId;
+const followedTitle = hostRouteId ? hostDisplayTitle : compactInlineUuids(convs[0]?.title);
+const compactFollow = !lockedId && followedTitle && usesLiquidGlass(telemetry?.settings);
+patchAttr(followPrefix, 'hidden', !compactFollow);
+patchText(followPrefix, t(hostRouteId ? 'header.windowShort' : 'header.latestShort'));
 const defaultMenuLabel = hostRouteId
 ? t('header.followCurrentWindow')
 : t('header.followLatest');
@@ -20774,10 +20896,10 @@ const options = [
 {
 value: '',
 label: defaultMenuLabel,
-shortLabel: defaultTriggerLabel,
+shortLabel: compactFollow ? followedTitle : defaultTriggerLabel,
 meta: t('header.autoFollowBadge'),
 dividerAfter: convs.length > 0 || Boolean(lockedId),
-...(hostMatchedConv?.swarmTitle ? { title: hostMatchedConv.swarmTitle } : {}),
+title: hostMatchedConv?.swarmTitle || defaultTriggerLabel,
 },
 ...convs.map((c) => {
 const rawTitle = c.title || c.cascadeId.slice(0, 8);
@@ -21248,7 +21370,6 @@ anomalyTipEl,
 hideTurnTip,
 showAnomalyTip,
 hideAnomalyTip,
-syncTableHeaderColumns,
 renderStepTable,
 refreshViewport: refreshStepTableViewport,
 } = stepTableWidget.refs;
@@ -21322,6 +21443,7 @@ const btn = h(
 type: 'button',
 className: 'steps-view-mode-btn',
 'data-mode': def.value,
+'aria-label': t(def.i18nKey),
 role: 'tab',
 'aria-selected': def.value === currentViewMode ? 'true' : 'false',
 onclick: () => setStepsViewMode(def.value),
@@ -21421,12 +21543,11 @@ stepsExportMenu.refs.updateItemLabels({
 xlsx: { label: t('steps.exportXlsx'), title: t('steps.exportXlsxTip') },
 md: { label: t('steps.exportMd'), title: t('steps.exportMdTip') },
 });
-const colKeys = resolveStepDisplayColumns(latestSlice?.stepTableColumns, isEmbedded);
-syncTableHeaderColumns(colKeys);
 patchText(stepsTitleTextEl, t('steps.detailTitle'));
 patchAttr(viewModeSwitchEl, 'aria-label', t('steps.modeSwitchAria'));
 for (const item of viewModeBtns) {
 patchText(item.labelEl, t(item.def.i18nKey));
+patchAttr(item.btn, 'aria-label', t(item.def.i18nKey));
 }
 stepTrendChart.refs.refreshLabels();
 }
@@ -21479,6 +21600,7 @@ filtered.length === 0 || filtered.length >= validAgentIds.length
 : filtered;
 }
 selectedAgentScopes = effectiveScopes;
+patchClasses(inlineScopeSelect.el, { 'is-filtered': effectiveScopes[0] !== 'all' });
 const scopeOpts = [
 {
 value: 'all',
@@ -21599,6 +21721,7 @@ selectedTableModels,
 availableModelKeys
 );
 patchAttr(stepsModelSelect.el, 'hidden', !hasMultipleModels);
+patchClasses(stepsModelSelect.el, { 'is-filtered': !selectedTableModels.includes('__all__') });
 patchAttr(headerFiltersEl, 'hidden', !hasSubagents && !hasMultipleModels);
 if (hasMultipleModels) {
 stepsModelSelect.setProps({
@@ -21658,6 +21781,7 @@ effectiveScopes,
 hasSubagents,
 isMergedMultiAgents,
 showStepTurnRail: slice.showStepTurnRail === true,
+separateAgentColumn: slice.liquidGlass,
 showStepAgentBadge: slice.showStepAgentBadge !== false,
 showStepSpeedColor: slice.showStepSpeedColor === true,
 stepTokenComboFormat: slice.stepTokenComboFormat,
@@ -21692,6 +21816,7 @@ stepTokenComboFormat: normalizeClientStepTokenComboFormat(
 st.telemetry?.settings?.stepTokenComboFormat
 ),
 stepTableColumns: st.telemetry?.settings?.stepTableColumns,
+liquidGlass: usesLiquidGlass(st.telemetry?.settings),
 experimentalModernUi: resolveSettingsModernUi(st.telemetry?.settings),
 }),
 (slice) => {
@@ -21795,6 +21920,50 @@ function resolveOverviewModules(raw) {
 const normalized = normalizeClientOverviewModules(raw);
 return normalized.length > 0 ? normalized : ['metrics', 'context', 'live_tasks'];
 }
+function* detailRows(header, { stepsTheadRow, stepsTbody }) {
+yield header;
+yield stepsTheadRow;
+for (const row of stepsTbody.rows) {
+if (!row.classList.contains('step-vsizer') && !row.classList.contains('step-vspacer')) yield row;
+}
+}
+function firstPageInset(view, modules, header, steps, current) {
+if (!view.closest('[data-ui-theme="liquid-glass"]') || !header || !steps.stepsTableEl.offsetHeight || !steps.stepsTbody.rows) return 0;
+const rect = view.getBoundingClientRect();
+const scale = readElementAxisScale(view, 'y', null, rect);
+let cards = 0;
+for (const card of modules.children) {
+if (card.classList.contains('panel') && card.offsetHeight) cards++;
+}
+const count = 2 * cards + Math.max(1, cards) + 1;
+const edge = rect.bottom + current * count * scale;
+const guard = 2 * scale;
+for (const row of detailRows(header, steps)) {
+const box = row.getBoundingClientRect();
+if (box.top >= edge + guard) break;
+if (box.bottom <= edge - guard) continue;
+const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+const range = document.createRange();
+let top = Infinity;
+let bottom = -Infinity;
+while (walker.nextNode()) {
+if (!walker.currentNode.data.trim()) continue;
+range.selectNodeContents(walker.currentNode);
+for (const run of range.getClientRects()) {
+if (!run.width || !run.height || run.top >= edge + guard || run.bottom <= edge - guard) continue;
+top = Math.min(top, run.top);
+bottom = Math.max(bottom, run.bottom);
+}
+}
+if (top === Infinity) continue;
+const down = edge + guard - top;
+const up = bottom - edge + guard;
+const inset = (up <= down ? -up : down) / (scale * count);
+if ((Math.abs(inset) - 2) * count > 1.5) return 0;
+return Math.max(-2, Math.min(2, inset));
+}
+return 0;
+}
 const LiveOverviewView = defineComponent({
 name: 'LiveOverviewView',
 setup({ onCleanup }) {
@@ -21820,6 +21989,32 @@ scrollViewport: viewScrollbar.refs.contentEl,
 onLayoutChange: () => viewScrollbar.refresh(),
 });
 overviewContentEl.appendChild(stepsView.el);
+const stepsHeader = stepsView.el.querySelector('.steps-panel-header');
+let inset = 0;
+let fitFrame = 0;
+function scheduleFit() {
+if (typeof requestAnimationFrame !== 'function') return;
+if (fitFrame || overviewContentEl.scrollTop > 0 || getVisibleMonitorView() !== 'overview') return;
+fitFrame = requestAnimationFrame(() => {
+fitFrame = 0;
+if (overviewContentEl.scrollTop > 0 || getVisibleMonitorView() !== 'overview') return;
+if (overviewModulesEl.querySelector('.is-sub-animating') ||
+overviewModulesEl.querySelector('.ctx-inspector-bar')?.style.transition) {
+scheduleFit();
+return;
+}
+const next = firstPageInset(overviewContentEl, overviewModulesEl, stepsHeader, stepsView.refs, inset);
+if (next === inset || (next && Math.abs(next - inset) < 0.05)) return;
+inset = next;
+patchStyleVar(overviewContentEl, '--overview-inset-adjust', inset ? `${inset}px` : null);
+});
+}
+overviewContentEl.addEventListener('scroll', scheduleFit, { passive: true });
+const fitObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(scheduleFit) : null;
+fitObserver?.observe(overviewContentEl);
+fitObserver?.observe(stepsView.refs.stepsTableEl);
+fitObserver?.observe(stepsView.refs.stepsTheadRow);
+if (stepsHeader) fitObserver?.observe(stepsHeader);
 const modulesResizeObserver = typeof ResizeObserver === 'function'
 ? new ResizeObserver((entries) => {
 if (getVisibleMonitorView() !== 'overview') return;
@@ -21837,9 +22032,10 @@ return;
 }
 stepsView.refs.refreshStepTableViewport();
 viewScrollbar.refresh();
+scheduleFit();
 })
 : null;
-modulesResizeObserver?.observe(overviewModulesEl);
+modulesResizeObserver?.observe(overviewModulesEl, { box: 'border-box' });
 let latestData = null;
 let isDirty = false;
 function renderData(data) {
@@ -21850,6 +22046,7 @@ viewScrollbar.refresh();
 const unsubTelemetry = telemetryStore.subscribe(
 (st) => ({ telemetry: st.telemetry }),
 ({ telemetry: data }) => {
+if (data?.activeConversation?.cascadeId !== latestData?.activeConversation?.cascadeId) scheduleFit();
 latestData = data;
 if (data && getVisibleMonitorView() !== 'overview') {
 const stillRunning =
@@ -21888,6 +22085,7 @@ renderData(latestData);
 } else if (latestData) {
 widgetHost.resumeTickers();
 }
+scheduleFit();
 }
 );
 const unsubI18n = i18nStore.subscribe(
@@ -21904,6 +22102,9 @@ onCleanup(() => {
 unsubTelemetry();
 unsubView();
 unsubI18n();
+if (fitFrame) cancelAnimationFrame(fitFrame);
+fitObserver?.disconnect();
+overviewContentEl.removeEventListener('scroll', scheduleFit);
 modulesResizeObserver?.disconnect();
 widgetHost.destroy();
 stepsView.destroy();
@@ -22993,6 +23194,7 @@ const syncPricingBtn = h(
 type: 'button',
 className: 'btn-secondary',
 onClick: async () => {
+maintenanceMenu.refs.closeAndFocus();
 patchAttr(syncPricingBtn, 'disabled', true);
 patchText(syncPricingBtnText, t('settings.gen.syncingBtn'));
 showMaintFeedback(t('settings.gen.syncingMsg'), 0);
@@ -23014,7 +23216,13 @@ patchText(syncPricingBtnText, t('settings.gen.syncBtn'));
 },
 [createSvgIcon('refresh', { size: 12 }), syncPricingBtnText]
 );
-const updatePluginBtnText = h('span', { text: t('settings.gen.checkUpdateBtn') });
+const updatePluginBtnText = h('span');
+function setUpdateLabel(label) {
+patchText(updatePluginBtnText, label);
+patchAttr(updatePluginBtn, 'title', label);
+patchAttr(updatePluginBtn, 'aria-label', label);
+}
+const updateIcon = createSvgIcon('arrow-down', { size: 12 });
 const updatePluginBtn = h(
 'button',
 {
@@ -23024,7 +23232,7 @@ onClick: async () => {
 patchAttr(updatePluginBtn, 'disabled', true);
 try {
 if (!latestCloudStatus?.updateAvailable) {
-patchText(updatePluginBtnText, t('settings.gen.checkingBtn'));
+setUpdateLabel(t('settings.gen.checkingBtn'));
 showMaintFeedback(t('settings.gen.checkingMsg'), 0);
 const syncRes = await triggerCloudSync();
 const cs = syncRes?.cloudStatus || latestCloudStatus;
@@ -23045,7 +23253,7 @@ ver ? t('settings.gen.upToDateVersionMsg', { ver }) : t('settings.gen.upToDateMs
 return;
 }
 }
-patchText(updatePluginBtnText, t('capsule.updating'));
+setUpdateLabel(t('capsule.updating'));
 showMaintFeedback(t('settings.gen.downloadingMsg'), 0);
 const res = await triggerPluginUpdate();
 if (res?.cloudStatus) {
@@ -23064,13 +23272,15 @@ renderCloudStatus(latestCloudStatus);
 }
 },
 },
-[createSvgIcon('arrow-down', { size: 12 }), updatePluginBtnText]
+[updateIcon, updatePluginBtnText]
 );
+setUpdateLabel(t('settings.gen.checkUpdateBtn'));
 const cacheLabelEl = h('span', {
 className: 'form-label',
 text: t('settings.oth.cacheLabel'),
 });
 const rebuildBtnText = h('span', { text: t('settings.oth.rebuildBtn') });
+const rebuildIcon = createSvgIcon('refresh', { size: 12 });
 const rebuildCacheBtn = h(
 'button',
 {
@@ -23078,6 +23288,7 @@ type: 'button',
 className: 'btn-secondary',
 onClick: async () => {
 if (isRebuilding) return;
+maintenanceMenu.refs.closeAndFocus();
 isRebuilding = true;
 patchAttr(rebuildCacheBtn, 'disabled', true);
 patchText(rebuildBtnText, t('settings.oth.rebuildingBtn'));
@@ -23097,7 +23308,7 @@ patchText(rebuildBtnText, t('settings.oth.rebuildBtn'));
 }
 },
 },
-[createSvgIcon('refresh', { size: 12 }), rebuildBtnText]
+[rebuildIcon, rebuildBtnText]
 );
 const resetBtnText = h('span', { text: t('settings.oth.resetAllBtn') });
 function disarmResetConfirm() {
@@ -23129,6 +23340,7 @@ disarmResetConfirm();
 return;
 }
 disarmResetConfirm();
+maintenanceMenu.refs.closeAndFocus();
 isResetting = true;
 patchAttr(resetAllBtn, 'disabled', true);
 patchText(resetBtnText, t('settings.oth.resettingBtn'));
@@ -23146,8 +23358,54 @@ patchText(resetBtnText, t('settings.oth.resetAllBtn'));
 }
 },
 },
-[resetBtnText]
+[createSvgIcon('rotate-ccw'), resetBtnText]
 );
+const versionBadge = h('span', { className: 'settings-version-badge' }, [
+h('span', { className: 'settings-version-logo', 'aria-hidden': 'true' }),
+h('span', { className: 'settings-product-name', text: 'AGY Monitor' }),
+versionTagEl,
+]);
+const maintenanceMenu = ActionMenu({
+ariaLabel: t('settings.simple.maintMore'),
+onClose: () => {
+if (resetConfirmArmed) disarmResetConfirm();
+},
+});
+const versionActions = h('div', { className: 'settings-compact-actions' });
+const cacheActions = h('div', { className: 'settings-compact-actions' });
+const versionRow = h('div', { className: 'form-row' }, [versionRowLabelEl, versionActions]);
+const cacheRow = h('div', { className: 'form-row' }, [cacheLabelEl, cacheActions]);
+let maintenanceGlass;
+function syncMaintenanceLayout(glass) {
+if (maintenanceGlass === glass) return;
+maintenanceGlass = glass;
+patchClasses(versionRow, { 'settings-maintenance': glass });
+patchAttr(versionRowLabelEl, 'hidden', glass);
+patchSvgIcon(updateIcon, glass ? 'download' : 'arrow-down');
+patchSvgIcon(rebuildIcon, glass ? 'layers' : 'refresh');
+patchAttr(resetAllBtn.firstChild, 'hidden', !glass);
+if (resetConfirmArmed) disarmResetConfirm();
+maintenanceMenu.refs.close();
+for (const btn of [syncPricingBtn, rebuildCacheBtn, resetAllBtn]) {
+patchClasses(btn, { 'action-menu-item': glass, 'btn-secondary': !glass });
+patchAttr(btn, 'role', glass ? 'menuitem' : null);
+if (glass) maintenanceMenu.refs.menuEl.appendChild(btn);
+}
+if (glass) {
+cacheRow.parentNode?.removeChild(cacheRow);
+versionRow.insertBefore(versionBadge, versionActions);
+versionActions.appendChild(updatePluginBtn);
+versionActions.appendChild(maintenanceMenu.el);
+} else {
+maintenanceMenu.el.parentNode?.removeChild(maintenanceMenu.el);
+maintPanel.appendChild(cacheRow);
+versionActions.appendChild(versionBadge);
+versionActions.appendChild(syncPricingBtn);
+versionActions.appendChild(updatePluginBtn);
+cacheActions.appendChild(rebuildCacheBtn);
+cacheActions.appendChild(resetAllBtn);
+}
+}
 const maintPanel = h('section', { className: 'panel' }, [
 h('div', { className: 'panel-header settings-panel-header' }, [
 h('span', { className: 'panel-title' }, [
@@ -23156,24 +23414,7 @@ maintTitleEl,
 ]),
 maintStatusText,
 ]),
-h('div', { className: 'form-row' }, [
-versionRowLabelEl,
-h('div', { className: 'settings-compact-actions' }, [
-h('span', { className: 'settings-version-badge' }, [
-createBrandIcon({ size: 14, className: 'settings-version-logo' }),
-versionTagEl,
-]),
-syncPricingBtn,
-updatePluginBtn,
-]),
-]),
-h('div', { className: 'form-row' }, [
-cacheLabelEl,
-h('div', { className: 'settings-compact-actions' }, [
-rebuildCacheBtn,
-resetAllBtn,
-]),
-]),
+versionRow,
 ]);
 const generalPane = h('div', { className: 'settings-tab-stack' }, [
 appearancePanel,
@@ -23182,6 +23423,7 @@ maintPanel,
 function renderGeneralSettings(settings) {
 if (!settings) return;
 latestSettings = settings;
+syncMaintenanceLayout(usesLiquidGlass(settings));
 draftLanguage = normalizeI18nLanguage(settings.language);
 draftUiTheme = normalizeClientModernUi(settings.modernUi)
 ? normalizeClientUiTheme(settings.uiTheme)
@@ -23265,12 +23507,14 @@ patchClasses(mountDiagRow, { 'is-warn': targets > 0 });
 patchAttr(mountDiagRow, 'hidden', false);
 }
 function renderCloudStatus(cs) {
-if (!cs) return;
+if (!cs) {
+setUpdateLabel(t('settings.gen.checkUpdateBtn'));
+return;
+}
 latestCloudStatus = cs;
 const { currentPluginVersion, latestPluginVersion, updateAvailable } = cs;
 patchText(versionTagEl, currentPluginVersion ? `v${currentPluginVersion}` : '—');
-patchText(
-updatePluginBtnText,
+setUpdateLabel(
 updateAvailable && latestPluginVersion
 ? t('settings.gen.upgradeToBtn', { ver: latestPluginVersion })
 : t('settings.gen.checkUpdateBtn')
@@ -23289,6 +23533,7 @@ patchText(fontLabelEl, t('settings.gen.fontScale'));
 patchText(modelFormatLabelEl, t('settings.oth.modelFormat'));
 patchText(mountModeLabelEl, t('settings.str.mountMode'));
 patchText(maintTitleEl, t('settings.simple.maintTitle'));
+maintenanceMenu.refs.setAriaLabel(t('settings.simple.maintMore'));
 patchText(versionRowLabelEl, t('settings.simple.versionRow'));
 patchText(cacheLabelEl, t('settings.oth.cacheLabel'));
 if (!syncPricingBtn.hasAttribute('disabled')) {
@@ -23324,9 +23569,7 @@ windowMountSelect.setProps({
 modelValue: draftWindowMountMode,
 options: getMountModeOptions(),
 });
-if (latestCloudStatus) {
 renderCloudStatus(latestCloudStatus);
-}
 renderBridgeMountDiag(latestWindowBridge);
 }
 viewScrollbar = CustomScrollbar({
@@ -23347,7 +23590,10 @@ renderBridgeMountDiag(telemetry?.windowBridge);
 function syncActiveTab() {
 syncBridgeStateAlways();
 const ui = uiStore.getState();
-if (getVisibleMonitorView(ui) !== 'settings') return;
+if (getVisibleMonitorView(ui) !== 'settings') {
+maintenanceMenu.refs.close();
+return;
+}
 const telemetry = telemetryStore.getState().telemetry;
 if (telemetry?.settings) renderGeneralSettings(telemetry.settings);
 if (telemetry?.cloudStatus) renderCloudStatus(telemetry.cloudStatus);
@@ -23388,6 +23634,7 @@ themeColorPicker.destroy();
 fontScaleSwitch.destroy();
 stepModelSelect.destroy();
 windowMountSelect.destroy();
+maintenanceMenu.destroy();
 viewScrollbar.destroy();
 });
 return {

@@ -54,6 +54,10 @@ export function resolveSettingsUiTheme(settings) {
   return normalizeClientUiTheme(settings.uiTheme);
 }
 
+export function usesLiquidGlass(settings) {
+  return resolveSettingsModernUi(settings) && resolveSettingsUiTheme(settings) === 'liquid_glass';
+}
+
 export function isLiquidGlassActiveForElement(el) {
   let cur = el || null;
   while (cur) {
@@ -515,8 +519,7 @@ export function applyAppearanceToRoot(targetEl, settings, { includeFontScale = t
     removeAttrIfPresent(targetEl, 'data-modern-ui');
   }
 
-  const uiThemeKey = resolveSettingsUiTheme(settings);
-  const effectiveThemeAttr = isModernUi && uiThemeKey === 'liquid_glass' ? 'liquid-glass' : 'default';
+  const effectiveThemeAttr = usesLiquidGlass(settings) ? 'liquid-glass' : 'default';
   setAttrIfChanged(targetEl, 'data-ui-theme', effectiveThemeAttr);
 
   if (includeFontScale) {

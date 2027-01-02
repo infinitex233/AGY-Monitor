@@ -668,6 +668,11 @@
     width: calc(74px * var(--ui-panel-scale, 1));
   }
 
+  .wm-popover-panel.is-floating .steps-embedded-panel .steps-data-table.has-agent-column:has(thead th:nth-child(5)) :is(th, td)[data-col="time"] {
+    width: auto;
+    padding-inline: calc(3px * var(--ui-font-scale, 1));
+  }
+
   /* Reclaim horizontal budget when turn rail and/or agent badges widen column 1 */
   .wm-popover-panel.is-floating .steps-embedded-panel .steps-data-table:is(.has-turn-rail, .has-agent-badge):has(thead th:nth-child(5)) th,
   .wm-popover-panel.is-floating .steps-embedded-panel .steps-data-table:is(.has-turn-rail, .has-agent-badge):has(thead th:nth-child(5)) td {
@@ -700,8 +705,8 @@
     padding-right: 6px;
   }
 
-  .wm-popover-panel.is-floating .steps-embedded-panel .steps-data-table.has-turn-rail:has(thead th:nth-child(5)) th[data-col="time"],
-  .wm-popover-panel.is-floating .steps-embedded-panel .steps-data-table.has-turn-rail:has(thead th:nth-child(5)) td[data-col="time"] {
+  .wm-popover-panel.is-floating .steps-embedded-panel .steps-data-table.has-turn-rail:not(.has-agent-column):has(thead th:nth-child(5)) th[data-col="time"],
+  .wm-popover-panel.is-floating .steps-embedded-panel .steps-data-table.has-turn-rail:not(.has-agent-column):has(thead th:nth-child(5)) td[data-col="time"] {
     width: calc(78px * var(--ui-panel-scale, 1));
   }
 
@@ -719,8 +724,8 @@
     font-size: var(--fs-2xs);
   }
 
-  .wm-popover-panel.is-floating .steps-embedded-panel .steps-data-table.has-agent-badge:has(thead th:nth-child(5)) th[data-col="time"],
-  .wm-popover-panel.is-floating .steps-embedded-panel .steps-data-table.has-agent-badge:has(thead th:nth-child(5)) td[data-col="time"] {
+  .wm-popover-panel.is-floating .steps-embedded-panel .steps-data-table.has-agent-badge:not(.has-agent-column):has(thead th:nth-child(5)) th[data-col="time"],
+  .wm-popover-panel.is-floating .steps-embedded-panel .steps-data-table.has-agent-badge:not(.has-agent-column):has(thead th:nth-child(5)) td[data-col="time"] {
     width: calc(102px * var(--ui-panel-scale, 1));
   }
 
@@ -733,8 +738,8 @@
     --step-model-max-w: 58px;
   }
 
-  .wm-popover-panel.is-floating .steps-embedded-panel .steps-data-table.has-turn-rail.has-agent-badge:has(thead th:nth-child(5)) th[data-col="time"],
-  .wm-popover-panel.is-floating .steps-embedded-panel .steps-data-table.has-turn-rail.has-agent-badge:has(thead th:nth-child(5)) td[data-col="time"] {
+  .wm-popover-panel.is-floating .steps-embedded-panel .steps-data-table.has-turn-rail.has-agent-badge:not(.has-agent-column):has(thead th:nth-child(5)) th[data-col="time"],
+  .wm-popover-panel.is-floating .steps-embedded-panel .steps-data-table.has-turn-rail.has-agent-badge:not(.has-agent-column):has(thead th:nth-child(5)) td[data-col="time"] {
     width: calc(114px * var(--ui-panel-scale, 1));
   }
 

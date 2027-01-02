@@ -1489,12 +1489,14 @@ test('Compiled app.js mounts dual Shadow DOM hosts, tracks /c/<uuid> routes, pro
     const liveTaskCard = runningListEl.children[0];
     const soloTaskCard = runningListEl.children[1];
     assert.equal(liveTaskCard.querySelector('.live-task-title').textContent, 'Background Security Audit');
-    assert.equal(liveTaskCard.querySelector('.badge-main').hasAttribute('hidden'), false, 'Session with subagents shows 主 badge');
+    assert.equal(liveTaskCard.querySelector('.badge-main'), null);
+    assert.equal(liveTaskCard.querySelector('.live-sub-toggle').getAttribute('aria-expanded'), 'true');
     assert.equal(liveTaskCard.querySelector('.live-activity-phase').textContent, '执行命令');
     assert.equal(liveTaskCard.querySelector('.live-sub-list').hasAttribute('hidden'), false, 'Active subagents auto-expanded');
     assert.equal(liveTaskCard.querySelector('.live-sub-role').textContent, 'Auth Researcher');
     assert.equal(soloTaskCard.querySelector('.live-task-title').textContent, 'Solo Refactor Task');
-    assert.equal(soloTaskCard.querySelector('.badge-main').hasAttribute('hidden'), true, 'Session without subagents hides 主 badge');
+    assert.equal(soloTaskCard.querySelector('.badge-main'), null);
+    assert.equal(soloTaskCard.querySelector('.live-sub-toggle').hasAttribute('hidden'), true);
     const liveDotSvg = liveTaskCard.querySelector('.live-activity-dot').children[0];
     assert.equal(liveDotSvg.attributes.get('width'), '11', 'Enlarged live activity SVG dot size is 11');
     assert.equal(liveDotSvg.children[0].attributes.get('r'), '5', 'Enlarged dot circle radius is 5');
@@ -1572,7 +1574,7 @@ test('Compiled app.js mounts dual Shadow DOM hosts, tracks /c/<uuid> routes, pro
     const overviewCtxMeta = popoverEl.querySelector('.ctx-summary-meta');
     assert.ok(overviewCtxMeta, 'Context window renders structured summary meta');
     assert.equal(overviewCtxMeta.querySelector('.ctx-summary-pct')?.textContent, '50%');
-    assert.match(overviewCtxMeta.querySelector('.ctx-summary-ratio')?.textContent || '', /^\(.+\)$/);
+    assert.match(overviewCtxMeta.querySelector('.ctx-summary-ratio')?.textContent || '', /^128(\.0)?k \/ 256(\.0)?k$/i);
     const sessionSummaryPanel = popoverEl.querySelector('.session-summary-panel');
     assert.ok(sessionSummaryPanel, 'LiveOverviewView wraps session metrics inside 会话总览 panel');
     assert.equal(sessionSummaryPanel.querySelector('.panel-title')?.textContent, '会话总览');
@@ -1669,6 +1671,23 @@ test('Compiled app.js mounts dual Shadow DOM hosts, tracks /c/<uuid> routes, pro
     assert.equal(settingsRoot.querySelector('.settings-account-risk-mask'), null, 'Account risk prompt removed from SettingsView');
     const generalPane = settingsRoot.querySelector('.settings-tab-stack');
     assert.ok(generalPane && !generalPane.hasAttribute('hidden'), 'Single-page SettingsView general stack visible');
+    const versionBadge = generalPane.querySelector('.settings-version-badge');
+    assert.equal(versionBadge.querySelector('.settings-product-name').textContent, 'AGY Monitor');
+    assert.equal(versionBadge.querySelector('.text-mono').textContent, 'v1.4.2');
+    const checkMaintenanceGroups = () => {
+      const row = generalPane.querySelector('.settings-maintenance');
+      assert.equal(versionBadge.parentNode, row);
+      const actions = row.querySelector('.settings-compact-actions');
+      assert.equal(actions.children.length, 2);
+      const more = actions.querySelector('.action-menu-trigger');
+      assert.equal(more.getAttribute('aria-label'), '更多维护操作');
+      assert.equal(more.getAttribute('aria-expanded'), 'false');
+      assert.ok(actions.querySelector('.action-menu-popover').hasAttribute('hidden'));
+      assert.deepEqual(actions.querySelectorAll('.action-menu-item').map(btn => btn.textContent),
+        ['同步价格', '重建缓存', '恢复默认']);
+      assert.equal(row.parentNode.querySelectorAll('.form-row').length, 1);
+    };
+    checkMaintenanceGroups();
 
     // --- Tab 0: 常规 (languageSwitch, uiThemeSwitch, themeAccent, fontScaleSwitch, stepModelSelect, windowMountSelect, sync/update, rebuild/reset) ---
     const generalSegControls = generalPane.querySelectorAll('.segmented');
@@ -1696,12 +1715,19 @@ test('Compiled app.js mounts dual Shadow DOM hosts, tracks /c/<uuid> routes, pro
     uiThemeBtns[1].dispatchEvent({ type: 'click', stopPropagation() {} });
     await new Promise((r) => setTimeout(r, 30));
     assert.equal(mockSettings.uiTheme, 'default');
+    assert.equal(generalPane.querySelector('.settings-maintenance'), null);
+    assert.ok(versionBadge.parentNode.classList.contains('settings-compact-actions'));
     assert.equal(portalHost.getAttribute('data-ui-theme'), 'default', 'Portal host switches to classic (default) theme');
     assert.equal(capsuleHost.getAttribute('data-ui-theme'), 'default', 'Capsule host switches to classic (default) theme');
     assert.equal(popoverEl.getAttribute('data-ui-theme'), 'default', 'Popover panel switches to classic (default) theme');
+    const classicReset = generalPane.querySelectorAll('.btn-secondary').find(btn => btn.textContent === '恢复默认');
+    classicReset.dispatchEvent({ type: 'click' });
+    assert.ok(classicReset.classList.contains('btn-danger-confirm'));
     uiThemeBtns[0].dispatchEvent({ type: 'click', stopPropagation() {} });
     await new Promise((r) => setTimeout(r, 30));
     assert.equal(mockSettings.uiTheme, 'liquid_glass');
+    assert.equal(classicReset.classList.contains('btn-danger-confirm'), false, 'theme changes cancel reset');
+    checkMaintenanceGroups();
     assert.equal(portalHost.getAttribute('data-ui-theme'), 'liquid-glass', 'Restores liquid-glass theme cleanly');
 
     const generalSelects = generalPane.querySelectorAll('.custom-select');
@@ -1820,14 +1846,37 @@ test('Compiled app.js mounts dual Shadow DOM hosts, tracks /c/<uuid> routes, pro
     assert.equal(topbarUpdateBtn.querySelector('.wm-update-label').textContent, 'v1.5.0');
 
     // Maintenance row in General tab: rebuild trajectory cache & 2-step reset confirm
-    const maintBtns = generalPane.querySelectorAll('.btn-secondary');
+    const more = generalPane.querySelector('.action-menu-trigger');
+    const toggleMaintenance = () => more.dispatchEvent({ type: 'click', stopPropagation() {} });
+    const maintBtns = generalPane.querySelectorAll('.action-menu-item');
     const rebuildBtn = maintBtns.find((b) => /重建缓存/.test(b.textContent));
     const resetAllBtn = maintBtns.find((b) => /恢复默认/.test(b.textContent));
+    let focused;
+    for (const btn of [more, ...maintBtns]) btn.focus = () => { focused = btn; };
+    const keyMenu = key => more.parentNode.querySelector('.action-menu-popover')
+      .dispatchEvent({ type: 'keydown', key, target: focused });
+    more.dispatchEvent({ type: 'keydown', key: 'ArrowUp', target: more });
+    assert.equal(more.getAttribute('aria-expanded'), 'true');
+    assert.ok(focused === resetAllBtn);
+    keyMenu('ArrowDown');
+    assert.ok(focused === maintBtns[0]);
+    keyMenu('End');
+    assert.ok(focused === resetAllBtn);
+    keyMenu('ArrowUp');
+    assert.ok(focused === rebuildBtn);
     rebuildBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
+    assert.ok(focused === more);
+    assert.equal(more.getAttribute('aria-expanded'), 'false');
     await new Promise((r) => setTimeout(r, 30));
     assert.equal(cacheRebuildCalls, 1, 'POST /api/cache/rebuild invoked cleanly');
 
     mockSettings.themeAccent = 'emerald';
+    toggleMaintenance();
+    resetAllBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
+    assert.equal(more.getAttribute('aria-expanded'), 'true');
+    toggleMaintenance();
+    assert.equal(resetAllBtn.classList.contains('btn-danger-confirm'), false, 'closing cancels reset');
+    toggleMaintenance();
     resetAllBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
     assert.equal(resetAllBtn.classList.contains('btn-danger-confirm'), true, '1st click arms confirmation state');
     assert.equal(mockSettings.themeAccent, 'emerald', 'Not yet reset on 1st click');
@@ -2086,6 +2135,10 @@ test('Compiled app.js mounts dual Shadow DOM hosts, tracks /c/<uuid> routes, pro
     await new Promise((r) => setTimeout(r, 20));
 
     const multiStepRows = stepsPane.querySelectorAll('.data-table')[0].children[1].children;
+    assert.equal(multiStepRows[0].children[0].getAttribute('data-col'), 'agent');
+    assert.equal(multiStepRows[0].children[1].getAttribute('data-col'), 'time');
+    assert.equal(multiStepRows[0].classList.contains('is-agent-start'), true);
+    assert.equal(multiStepRows[1].classList.contains('is-agent-start'), false);
     assert.equal(multiStepRows.length, 3, 'All 3 interleaved main + subagent steps rendered in 全部代理');
     assert.equal(
       multiStepRows[0].children[0].querySelector('.agent-badge').hasAttribute('hidden'),
@@ -2111,7 +2164,7 @@ test('Compiled app.js mounts dual Shadow DOM hosts, tracks /c/<uuid> routes, pro
       'Earliest main step anchors unified rootTurnIndex rail origin'
     );
 
-    // Hide [主]/[子] badge independently via settings while keeping step numbers (#4, #35, #20) and turn rail intact
+    // Hiding badges removes the extra column, while time and rail remain visible.
     mockSettings.showStepAgentBadge = false;
     popoverEl.querySelector('.app-shell').dispatchEvent({
       type: 'keydown',
@@ -2130,6 +2183,7 @@ test('Compiled app.js mounts dual Shadow DOM hosts, tracks /c/<uuid> routes, pro
       true,
       '[主] badge hidden when showStepAgentBadge=false'
     );
+    assert.equal(multiStepRows[0].children[0].getAttribute('data-col'), 'time');
     const pad2 = (n) => String(n).padStart(2, '0');
     const subStepDate = new Date(3500);
     const expectedSubTime = `${pad2(subStepDate.getHours())}:${pad2(subStepDate.getMinutes())}:${pad2(subStepDate.getSeconds())}`;
@@ -2144,7 +2198,7 @@ test('Compiled app.js mounts dual Shadow DOM hosts, tracks /c/<uuid> routes, pro
       'Turn rail remains visible independently of [主]/[子] badge switch'
     );
 
-    // Restore showStepAgentBadge=true and verify [主]/[子] badge + Turn Rail still render in col 0 even when 'step' (步序) column is replaced!
+    // The agent column stays ahead of custom metrics when the time column is removed.
     mockSettings.showStepAgentBadge = true;
     mockSettings.stepTableColumns = ['model', 'tps', 'ttft', 'cache', 'cost'];
     popoverEl.querySelector('.app-shell').dispatchEvent({
@@ -2155,18 +2209,20 @@ test('Compiled app.js mounts dual Shadow DOM hosts, tracks /c/<uuid> routes, pro
     });
     await new Promise((r) => setTimeout(r, 260));
     const headerCellsNoStep = stepsPane.querySelectorAll('.data-table')[0].children[0].children[0].children;
-    assert.equal(headerCellsNoStep[0].textContent, '模型', 'First column is now 模型 after removing 步序');
+    assert.equal(headerCellsNoStep[0].textContent, '代理');
+    assert.equal(headerCellsNoStep[1].textContent, '模型');
+    assert.equal(multiStepRows[0].children[1].getAttribute('data-col'), 'model');
     assert.equal(
       multiStepRows[0].children[0].querySelector('.agent-badge').hasAttribute('hidden'),
       false,
-      '[子1] badge stays visible in leading 模型 column even when 步序 (step) column is absent!'
+      '[子1] badge stays visible in the agent column'
     );
     assert.equal(multiStepRows[0].children[0].querySelector('.agent-badge').textContent, '子1');
     assert.equal(multiStepRows[1].children[0].querySelector('.agent-badge').textContent, '主');
     assert.equal(
       multiStepRows[0].children[0].querySelector('.turn-rail').hasAttribute('hidden'),
       false,
-      'Turn rail also stays visible in leading 模型 column'
+      'Turn rail stays visible in the agent column'
     );
 
     // Reset columns back to default before subsequent route tests

@@ -11,6 +11,8 @@ export const I18N_MESSAGES_ZH_CN = Object.freeze({
   'nav.settings': '偏好设置',
 
   // Top Session Header
+  'header.windowShort': '本窗',
+  'header.latestShort': '最新',
   'header.followLatest': '跟随最新会话',
   'header.followCurrentWindow': '跟随当前窗口会话',
   'header.autoFollowBadge': '自动',
@@ -146,6 +148,7 @@ export const I18N_MESSAGES_ZH_CN = Object.freeze({
   'ovMetric.subCtxRatio': '{used} / {limit}',
 
   // Context Window Widget
+  'ctx.followShort': '跟随活跃',
   'ctx.followActive': '跟随活跃 ({badge})',
   'ctx.followActiveTitle': '自动展示当前正在运行或最新活跃的代理上下文窗口',
   'ctx.expandMore': '+{count} 展开',
@@ -179,6 +182,8 @@ export const I18N_MESSAGES_ZH_CN = Object.freeze({
   'live.currentSession': '当前会话',
   'live.switchSessionTitle': '点击切换查看会话：{title}',
   'live.thinking': '推理中',
+  'live.approval': '等待确认',
+  'live.childCount': '{total} 个子代理',
   'live.running': '运行中',
   'live.waiting': '待命中',
   'live.killed': '已终止',
@@ -318,6 +323,7 @@ export const I18N_MESSAGES_ZH_CN = Object.freeze({
 
   // Step Table Columns (Headers & Option Labels)
   'stepCol.step.th': '步序',
+  'stepCol.agent.th': '代理',
   'stepCol.time.th': '时间',
   'stepCol.model.th': '模型',
   'stepCol.tps.th': '速度',
@@ -334,6 +340,7 @@ export const I18N_MESSAGES_ZH_CN = Object.freeze({
   // Preferences
   'settings.simple.appearanceTitle': '外观与显示',
   'settings.simple.maintTitle': '数据与维护',
+  'settings.simple.maintMore': '更多维护操作',
   'settings.simple.versionRow': '版本与价格',
   'settings.saving': '保存中…',
   'settings.saved': '已保存',

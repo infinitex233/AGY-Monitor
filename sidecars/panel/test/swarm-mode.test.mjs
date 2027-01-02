@@ -1152,7 +1152,9 @@ test('Frontend Swarm formatters, bilingual i18n, LiveActivityWidget priority sor
   liveWidget.refs.pauseTicker();
 
   const toggleBtn = liveWidget.el.querySelector('.live-sub-toggle');
-  assert.equal(toggleBtn?.textContent, '蜂群 1/4');
+  assert.equal(toggleBtn?.textContent, '1/4');
+  assert.equal(toggleBtn.getAttribute('aria-label'), '蜂群 1/4');
+  assert.equal(toggleBtn.getAttribute('aria-expanded'), 'true');
   assert.ok(
     toggleBtn?.querySelector('.live-sub-toggle-chevron'),
     'Swarm toggle button renders pure vector SVG chevron icon'
@@ -1167,8 +1169,8 @@ test('Frontend Swarm formatters, bilingual i18n, LiveActivityWidget priority sor
     ['蜂3', '蜂2', '蜂4', '蜂1'],
     'Rows must sort as running -> waiting -> killed while keeping original ordinals'
   );
-  assert.equal(renderedRows[1].querySelector('.live-sub-summary')?.textContent, '待命中 (6 步)');
-  assert.equal(renderedRows[3].querySelector('.live-sub-summary')?.textContent, '已终止 (2 步)');
+  assert.equal(renderedRows[1].querySelector('.live-sub-summary')?.textContent, '待命中');
+  assert.equal(renderedRows[3].querySelector('.live-sub-summary')?.textContent, '已终止');
 
   // 4. TopSessionHeader: child route resolution, header title, and one-shot auto-focus
   const mockTelemetry = {
@@ -1256,7 +1258,7 @@ test('Frontend Swarm formatters, bilingual i18n, LiveActivityWidget priority sor
   assert.equal(uiStore.getState().selectedAgentScope, w2);
   assert.equal(uiStore.getState().ctxInspectorAgentId, w2);
   const triggerText = topHeader.el.querySelector('.select-trigger')?.textContent || '';
-  assert.match(triggerText, /当前窗口 \(Greeting and Hello · 蜂2\)/);
+  assert.match(triggerText, /本窗\s*Greeting and Hello · 蜂2/);
 
   // User manually switches scope back to `all` while still on `/c/<w2>` -> next poll must NOT override!
   uiStore.setState({ selectedAgentScope: 'all', ctxInspectorAgentId: 'auto' }, { sync: true });

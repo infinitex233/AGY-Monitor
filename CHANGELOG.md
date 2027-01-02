@@ -2,6 +2,24 @@
 
 All notable changes to **AGY Monitor** are documented in this file.
 
+## [1.4.2] - 2027-01
+
+### 更新内容
+
+1. **实时会话浮窗**与主面板共用深浅两种液态玻璃效果。主会话和子代理分别显示所用模型，悬停可查看工具进度。
+2. **多代理调用明细**在液态玻璃主题下新增独立的代理列。上下文标签随窗口宽度自动折叠。
+3. **实时监控首屏**会根据可用高度微调卡片间距，减少底部明细行文字截断。
+4. **液态玻璃维护栏**将版本号和「检查更新」并排显示。价格同步、缓存重建和恢复默认收进支持键盘操作的更多菜单。
+
+### What's Changed
+
+1. **The running sessions popup** matches the main panel’s light and dark Liquid Glass effects. Each agent shows its own model. Hover over a row to see tool progress.
+2. **Multi-agent step tables** now show a dedicated agent column in Liquid Glass. Context tabs collapse to fit narrow windows.
+3. **The live overview** adjusts card spacing to the available height, reducing clipped text in the last visible row.
+4. **Liquid Glass maintenance controls** now show Check for Updates beside the version. A keyboard-accessible menu groups price sync, cache rebuild, and reset actions.
+
+[Full Changelog](https://github.com/infinitex233/AGY-Monitor/compare/v1.4.1...v1.4.2)
+
 ## [1.4.1] - 2026-12
 
 ### 更新内容

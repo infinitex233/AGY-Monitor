@@ -5,6 +5,7 @@
  */
 
 import { defineComponent } from '../../core/component.js';
+import { usesLiquidGlass } from '../../core/appearance.js';
 import { h, patchAttr, patchClasses, patchText } from '../../core/domPatch.js';
 import { i18nStore, t } from '../../i18n/index.js';
 import { createSvgIcon, patchSvgIcon } from '../../icons/SvgIcon.js';
@@ -90,6 +91,8 @@ export const TopSessionHeader = defineComponent({
       },
     });
 
+    const followPrefix = h('span', { className: 'session-follow-prefix', hidden: true });
+    convSelect.refs.triggerBtn.insertBefore(followPrefix, convSelect.refs.triggerLabel);
     const updateBtnIcon = createSvgIcon('arrow-down', { size: 11 });
     const updateBtnText = h('span', { text: t('header.hasUpdate') });
     let isHeaderUpdating = false;
@@ -286,6 +289,10 @@ export const TopSessionHeader = defineComponent({
           : t('header.followLatest');
 
       const lockedId = telSt.selectedConversationId;
+      const followedTitle = hostRouteId ? hostDisplayTitle : compactInlineUuids(convs[0]?.title);
+      const compactFollow = !lockedId && followedTitle && usesLiquidGlass(telemetry?.settings);
+      patchAttr(followPrefix, 'hidden', !compactFollow);
+      patchText(followPrefix, t(hostRouteId ? 'header.windowShort' : 'header.latestShort'));
       const defaultMenuLabel = hostRouteId
         ? t('header.followCurrentWindow')
         : t('header.followLatest');
@@ -294,10 +301,10 @@ export const TopSessionHeader = defineComponent({
         {
           value: '',
           label: defaultMenuLabel,
-          shortLabel: defaultTriggerLabel,
+          shortLabel: compactFollow ? followedTitle : defaultTriggerLabel,
           meta: t('header.autoFollowBadge'),
           dividerAfter: convs.length > 0 || Boolean(lockedId),
-          ...(hostMatchedConv?.swarmTitle ? { title: hostMatchedConv.swarmTitle } : {}),
+          title: hostMatchedConv?.swarmTitle || defaultTriggerLabel,
         },
         ...convs.map((c) => {
           const rawTitle = c.title || c.cascadeId.slice(0, 8);

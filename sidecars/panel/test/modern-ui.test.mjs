@@ -60,6 +60,102 @@ test('capsule metrics stay within the selected agent, including TTFT history and
   assert.deepEqual(readings(aggregated), [9, 50, 3, 4]);
 });
 
+test('progress-only updates reach running sessions and fallback activities', () => {
+  for (const snapshot of [
+    mainActivity => ({ runningConversations: [{ mainActivity }] }),
+    liveActivity => ({ runningConversations: [{ subagents: [{ liveActivity }] }] }),
+    liveActivity => ({ activeConversation: { liveActivity } }),
+    liveActivity => ({ activeConversation: { aggregated: { liveActivity } } }),
+    liveActivity => ({ activeConversation: { agents: [{ liveActivity }] } }),
+  ]) {
+    const activity = { signature: 'post-tool-think:42', startedAtMs: 42, stepProgress: '' };
+    assert.equal(isEquivalentTelemetry(snapshot(activity), snapshot({ ...activity })), true);
+    assert.equal(isEquivalentTelemetry(snapshot(activity), snapshot({ ...activity, stepProgress: '2/2' })), false);
+  }
+});
+
+test('glass activity keeps each agent’s own model and reflects progress and approval changes without a new step', (t) => {
+  const previousDocument = globalThis.document;
+  const previousLanguage = i18nStore.getState().language;
+  globalThis.document = createMockDom().document;
+  setI18nLanguage('zh-CN');
+  const widget = LiveActivityWidget({ defaultExpandRunningSubs: true, isVisibleFn: () => true });
+  t.after(() => {
+    widget.destroy();
+    setI18nLanguage(previousLanguage);
+    globalThis.document = previousDocument;
+  });
+  const activity = { actionKey: 'thinking', signature: 'same-step' };
+  const render = (waitingApproval, model, uiTheme = 'liquid_glass', main = '1/3', sub = '2/4') => widget.refs.update({
+    data: { settings: { modernUi: true, uiTheme } },
+    items: [{
+      cascadeId: 'parent', isMainRunning: true, activityModelShort: 'Pro', modelShort: 'Flash',
+      mainActivity: { ...activity, waitingApproval, stepProgress: waitingApproval ? '' : main },
+      subagentCount: 1, runningSubagentCount: 1,
+      subagents: [{ cascadeId: 'child', index: 1, isRunning: true, activityModelShort: model,
+        liveActivity: { ...activity, waitingApproval, stepProgress: waitingApproval ? '' : sub } }],
+    }],
+  });
+  const find = selector => widget.el.querySelector(selector);
+  render(false, 'Flash', 'liquid_glass', '', '');
+  render(false, 'Flash', 'liquid_glass', '1/3', '');
+  assert.ok(find('.live-task-main-row').getAttribute('title').includes('[1/3]'));
+  assert.ok(!find('.live-sub-row').getAttribute('title').includes('[2/4]'));
+  render(false, 'Flash');
+  assert.equal(find('.live-activity-detail').textContent, 'Pro');
+  assert.equal(find('.live-sub-model').textContent, 'Flash');
+  assert.ok(find('.live-task-main-row').getAttribute('title').includes('[1/3]'));
+  assert.ok(find('.live-sub-row').getAttribute('title').includes('[2/4]'));
+  assert.ok(find('.live-activity-phase').hasAttribute('hidden'));
+  render(true, 'Flash');
+  assert.ok(!find('.live-task-main-row').getAttribute('title').includes('[1/3]'));
+  assert.ok(!find('.live-sub-row').getAttribute('title').includes('[2/4]'));
+  assert.equal(find('.live-activity-phase').textContent, '等待确认');
+  assert.equal(find('.live-sub-summary').textContent, '等待确认');
+  assert.equal(find('.live-activity-phase').hasAttribute('hidden'), false);
+  render(true, 'Pro');
+  assert.ok(find('.live-sub-model').hasAttribute('hidden'));
+  render(false, 'Flash', 'default');
+  assert.equal(find('.live-activity-progress').textContent, '[1/3]');
+  assert.ok(find('.live-task-header'));
+  assert.equal(find('.live-sub-model'), null);
+});
+
+test('virtualized agent column tracks group boundaries and restores inline badges for classic tables', (t) => {
+  const previousDocument = globalThis.document;
+  globalThis.document = createMockDom().document;
+  const table = StepTableWidget({});
+  t.after(() => {
+    table.destroy();
+    globalThis.document = previousDocument;
+  });
+  const rows = Array.from({ length: 200 }, (_, i) => ({
+    stepIndex: 200 - i, agentId: i < 2 ? 'sub' : 'main', agentIndex: i < 2 ? 1 : 0,
+    agentCascadeId: i < 2 ? 'sub' : 'main', isSubagent: i < 2, modelShort: 'Pro',
+  }));
+  const render = (separateAgentColumn, showStepAgentBadge = true) => {
+    table.refs.renderStepTable(rows, 'main', ['time', 'model'], 'en-US', {
+      hasSubagents: true, separateAgentColumn, showStepAgentBadge,
+    });
+    return table.refs.stepsTbody.children.filter(row => !row.classList.contains('step-vspacer'));
+  };
+  const [sizer, first, second] = render(true);
+  assert.ok(sizer.classList.contains('step-vsizer'));
+  for (const row of [sizer, first, second]) {
+    assert.equal(row.children[0].getAttribute('data-col'), 'agent');
+    assert.equal(row.children[1].getAttribute('data-col'), 'time');
+    assert.ok(row.children[0].querySelector('.agent-badge'));
+  }
+  assert.ok(first.classList.contains('is-agent-start'));
+  assert.equal(second.classList.contains('is-agent-start'), false);
+  const classic = render(false)[1];
+  assert.equal(classic.children.length, 2);
+  assert.equal(classic.children[0].getAttribute('data-col'), 'time');
+  assert.ok(classic.children[0].querySelector('.agent-badge'));
+  assert.equal(render(true, false)[1].children.length, 2);
+  assert.equal(render(true)[1].children.length, 3);
+});
+
 test('overview clears endpoint metrics, context and live timers until the next snapshot', async (t) => {
   const previousDocument = globalThis.document;
   const previousTelemetry = telemetryStore.getState();
@@ -495,6 +591,9 @@ test('SegmentedControl variable-width glider snaps cleanly on reveal and glides 
   const prevUiState = { ...uiStore.getState() };
 
   const { document } = createMockDom();
+  const prevLanguage = i18nStore.getState().language;
+  t.after(() => setI18nLanguage(prevLanguage));
+  setI18nLanguage('zh-CN');
   globalThis.document = document;
   let queuedRaf = null;
   globalThis.window = {
@@ -885,12 +984,15 @@ test('SegmentedControl variable-width glider snaps cleanly on reveal and glides 
   });
   const liveToggleBtn = animLive.el.querySelector('.live-sub-toggle');
   const liveScrollHost = animLive.el.querySelector('.live-sub-scroll-host');
-  assert.equal(liveToggleBtn.textContent, '蜂群 (2)');
+  assert.equal(liveToggleBtn.textContent, '2');
+  assert.equal(liveToggleBtn.getAttribute('aria-label'), '蜂群 (2)');
+  assert.equal(liveToggleBtn.getAttribute('aria-expanded'), 'false');
   assert.ok(liveToggleBtn.querySelector('.live-sub-toggle-chevron'));
   assert.equal(liveToggleBtn.classList.contains('is-expanded'), false);
 
   Object.assign(liveScrollHost, { offsetHeight: 64, scrollHeight: 64 });
   liveToggleBtn.onclick({ stopPropagation() {} }); // Expand
+  assert.equal(liveToggleBtn.getAttribute('aria-expanded'), 'true');
   assert.equal(liveToggleBtn.classList.contains('is-expanded'), true);
   assert.equal(liveScrollHost.hasAttribute('hidden'), false);
   assert.equal(liveScrollHost.classList.contains('is-sub-animating'), true);
@@ -3003,29 +3105,27 @@ test('Liquid Glass floating overlay tokens balance optical translucency, readabi
 test('Liquid Glass floating overlays use tokenized optical backdrop, light-only Fresnel rim, and avoid double-blurring nested cards', () => {
   const stylesCss = fs.readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
   const theme = '[data-ui-theme="liquid-glass"]';
-  const sharedSurface = stylesCss.match(
-    /(\[data-ui-theme="liquid-glass"\]\.wm-popover-panel,[^{}]+)\{\s*background-color:\s*var\(--lg-wash-overlay\);([^}]*)\}/
-  );
-  assert.ok(sharedSurface, 'floating overlays share the base material');
-  const selectors = sharedSurface[1].trim().split(/,\s*/);
-  for (const selector of [
-    `${theme}.wm-popover-panel`,
-    `${theme}.wm-hover-tip`,
-    `:host(${theme}) .wm-popover-panel`,
-    `:host(${theme}) .wm-hover-tip`,
-    `:host(${theme}) .wm-floating-pill`,
-  ]) {
-    assert.ok(selectors.includes(selector), `${selector} uses the shared floating overlay material`);
-  }
-  assert.match(sharedSurface[2], /^\s*backdrop-filter: var\(--lg-overlay-backdrop\);/m);
-  assert.match(sharedSurface[2], /^\s*-webkit-backdrop-filter: var\(--lg-overlay-backdrop\);/m);
+  const shells = ':is(.wm-popover-panel, .wm-hover-tip, .wm-multi-panel)';
+  const shellRules = (suffix = '') => {
+    const selector = theme + shells + suffix + ',\n:host(' + theme + ') ' + shells + suffix;
+    return stylesCss.split(selector).slice(1).map(rule => rule.split('}')[0]);
+  };
+  const [surface, frame] = shellRules();
+  assert.ok(surface?.includes(':host(' + theme + ') .wm-floating-pill'), 'pill shares the shell material');
+  assert.match(surface, /background-color: var\(--lg-wash-overlay\);/);
+  assert.match(surface, /background-image: var\(--lg-overlay-sheen\);/);
+  assert.match(surface, /^\s*backdrop-filter: var\(--lg-overlay-backdrop\);/m);
+  assert.match(surface, /^\s*-webkit-backdrop-filter: var\(--lg-overlay-backdrop\);/m);
+  assert.match(frame, /border-radius: 24px;/);
+  assert.match(frame, /border: 1px solid var\(--lg-overlay-shell-border\);/);
+  assert.match(frame, /box-shadow: var\(--lg-shadow-overlay\), 0 0 0 0.5px var\(--lg-overlay-rim-outer\);/);
   assert.doesNotMatch(
     stylesCss,
-    /(?:data-color-scheme="dark"[^}]*data-ui-theme="liquid-glass"|data-ui-theme="liquid-glass"[^}]*data-color-scheme="dark")[^{]*\.wm-(?:popover-panel|hover-tip|floating-pill)[^{]*\{[^}]*backdrop-filter:/
+    /(?:data-color-scheme="dark"[^}]*data-ui-theme="liquid-glass"|data-ui-theme="liquid-glass"[^}]*data-color-scheme="dark")[^{]*\.wm-(?:popover-panel|multi-panel|hover-tip|floating-pill)[^{]*\{[^}]*backdrop-filter:/
   );
   assert.match(
-    stylesCss,
-    /\[data-ui-theme="liquid-glass"\]\.wm-popover-panel::before,[\s\S]*?background:\s*var\(--lg-overlay-fresnel-rim\);\s*opacity:\s*var\(--lg-overlay-fresnel-opacity\);[\s\S]*?mask-composite:\s*exclude;/
+    shellRules('::before')[0],
+    /background:\s*var\(--lg-overlay-fresnel-rim\);\s*opacity:\s*var\(--lg-overlay-fresnel-opacity\);[\s\S]*?mask-composite:\s*exclude;/
   );
   assert.match(
     stylesCss,
@@ -3150,11 +3250,11 @@ test('attachLiquidGlassSheen forwards pointer coordinates from session summary t
   }
 });
 
-test('Liquid Glass gives the multi-session overlay a stronger tint and flat rows in both mount paths', () => {
+test('Liquid Glass keeps multi-session rows flat without overriding the shared shell material', () => {
   const stylesCss = fs.readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
   assert.match(
     stylesCss,
-    /\[data-ui-theme="liquid-glass"\]\.wm-multi-panel,\s*:host\(\[data-ui-theme="liquid-glass"\]\) \.wm-multi-panel\s*\{\s*--text-muted: var\(--lg-ink-2\);[^}]*background-color: color-mix\(in srgb, var\(--lg-popover-bg\) 90%, transparent\);/
+    /\[data-ui-theme="liquid-glass"\]\.wm-multi-panel,\s*:host\(\[data-ui-theme="liquid-glass"\]\) \.wm-multi-panel\s*\{\s*--text-muted: var\(--lg-ink-2\);\s*\}/
   );
   assert.match(
     stylesCss,
@@ -3430,7 +3530,7 @@ test('Consumption overview hero values use monochrome primary ink and omit heade
   assert.equal(legendDots.length, 3, 'Bottom token breakdown legend must retain its 3 segment dots');
 });
 
-test('Live session summary renders outer panel header + 4 rounded tiles consistently in Default Modern UI and Liquid Glass', () => {
+test('Live session summary keeps classic tiles and uses flat, divided metrics in Liquid Glass', () => {
   const stylesCss = fs.readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
 
   // Liquid Glass restores outer .session-summary-panel card & "会话总览" header
@@ -3461,11 +3561,9 @@ test('Live session summary renders outer panel header + 4 rounded tiles consiste
     /\[data-modern-ui="true"\]\s+\.session-summary-panel\s+\.telemetry-matrix\s+\.cell-value\s*\{[^}]*justify-content:\s*center;[^}]*font-size:\s*calc\(var\(--fs-lg\)\s*\*\s*1\.12\);[^}]*font-weight:\s*600;/
   );
 
-  // Liquid Glass keeps 4 nested glass tiles with centered labels, hidden per-cell icons, matching geometry, and disables double backdrop-filter
-  assert.match(
-    stylesCss,
-    /\[data-ui-theme="liquid-glass"\]\s+\.session-summary-panel\s+\.telemetry-matrix\s+\.matrix-cell\s*\{[^}]*background:\s*var\(--lg-card-bg\);[^}]*backdrop-filter:\s*none;[^}]*border:\s*1px\s+solid\s+var\(--lg-rim-outer\);[^}]*border-radius:\s*16px;[^}]*padding:\s*10px\s+12px\s+11px;[^}]*gap:\s*6px;/
-  );
+  // The shared glass card replaces individual tiles. The narrow layout uses fading dividers.
+  assert.match(stylesCss, /\.session-summary-panel \.telemetry-matrix \.matrix-cell:hover\s*\{[^}]*background: transparent;[^}]*border: none;[^}]*box-shadow: none;/);
+  assert.match(stylesCss, /\.is-flat-summary\[data-cols="4"\]\s*\{[^}]*repeat\(2, minmax\(0, 1fr\)\)[^}]*linear-gradient\(to right, var\(--fade\)\)[^}]*linear-gradient\(to bottom, var\(--fade\)\)/);
   assert.match(
     stylesCss,
     /\[data-ui-theme="liquid-glass"\]\s+\.session-summary-panel\s+\.telemetry-matrix\s+\.cell-label\s*\{[^}]*justify-content:\s*center;/
